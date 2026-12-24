@@ -97,6 +97,15 @@ $('selectMode').onclick=()=>setMode('select');$('connectMode').onclick=()=>setMo
 <script>
 (()=>{const panel=document.getElementById('inspector');const close=document.querySelector('.inspector-close');if(!panel||!close)return;close.addEventListener('click',()=>panel.classList.remove('mobile-open'));document.addEventListener('keydown',e=>{if(e.key==='Escape')panel.classList.remove('mobile-open')});})();
 </script>
+
+<style id="rampage-no-card-headings">
+/* Keep canvas objects as plain text, without title bars or title fields */
+.nodehead,.nodetitle{display:none!important}
+.nodedesc{padding:12px 13px!important;max-height:none!important;font-size:13px!important;line-height:1.55!important;color:#d7e8dc!important}
+#inspectorContent>.field:first-child{display:none!important}
+#addNodeBtn span{font-size:0}
+#addNodeBtn span:after{content:"Текст";font-size:12px}
+</style>
 </body>
 </html>
 <style>
