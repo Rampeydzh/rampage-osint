@@ -109,3 +109,13 @@ $('selectMode').onclick=()=>setMode('select');$('connectMode').onclick=()=>setMo
  .board-status{bottom:7px!important;left:6px!important;font-size:9px!important}
 }
 </style>
+
+<style>
+/* Remove file-first entry points: start with a blank canvas */
+#openProjectBtn,#importBtn,[data-rail="files"],#emptyImport{display:none!important}
+#emptyState h2{font-size:0}
+#emptyState h2:after{content:"Свободное полотно";font-size:17px}
+#emptyState p{font-size:0}
+#emptyState p:after{content:"Добавляй обычные текстовые надписи и соединяй их стрелками. Никакие файлы для начала не нужны.";font-size:12px}
+#emptyState #demoBtn{display:none}
+</style>
