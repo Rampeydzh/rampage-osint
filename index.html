@@ -132,6 +132,37 @@ b.addEventListener('click',()=>{
 });
 })();
 </script>
+
+<style id="rampage-light-board-theme">
+.app[data-board-theme="light"]{--bg:#f2f5f2;--panel:#fff;--panel2:#f5f8f5;--line:#d7e1d9;--line2:#c4d2c7;--text:#17251b;--muted:#66776b;--shadow:0 12px 35px #213a2818;background:radial-gradient(ellipse at 58% 0%,#e1eee4 0,transparent 42%),var(--bg);color:var(--text)}
+.app[data-board-theme="light"] .topbar,.app[data-board-theme="light"] .right,.app[data-board-theme="light"] .rail,.app[data-board-theme="light"] .left{background:#ffffffed!important;color:#17251b!important;border-color:#d7e1d9!important}
+.app[data-board-theme="light"] .viewport{background-color:#f5f8f5!important;background-image:radial-gradient(#cbd8ce 1px,transparent 1px)!important}
+.app[data-board-theme="light"] .node{background:linear-gradient(150deg,#fff,#f2f7f3)!important;border-color:#b9cbbd!important;box-shadow:0 8px 24px #1d39251a!important}
+.app[data-board-theme="light"] .free-text{color:#17251b!important}
+.app[data-board-theme="light"] .edge{stroke:#25834d!important}
+.app[data-board-theme="light"] .edge.dashed{stroke:#a47a26!important}
+.app[data-board-theme="light"] .edge-label{fill:#344b3b!important;stroke:#f5f8f5!important}
+.app[data-board-theme="light"] .toolbtn,.app[data-board-theme="light"] .btn,.app[data-board-theme="light"] .mobile-dock button,.app[data-board-theme="light"] .device-switch{background:#f6faf7!important;color:#24392b!important;border-color:#cbd9ce!important}
+.app[data-board-theme="light"] .toolbtn.active,.app[data-board-theme="light"] .device-switch button.active{background:#dff4e5!important;color:#176b3b!important}
+.app[data-board-theme="light"] .field input,.app[data-board-theme="light"] .field textarea,.app[data-board-theme="light"] .field select,.app[data-board-theme="light"] .searchbox,.app[data-board-theme="light"] .project-name{background:#fff!important;color:#17251b!important;border-color:#cbd9ce!important}
+.app[data-board-theme="light"] .righttitle strong,.app[data-board-theme="light"] .field label,.app[data-board-theme="light"] .property,.app[data-board-theme="light"] .hint,.app[data-board-theme="light"] .brandname{color:#344b3b!important}
+.app[data-board-theme="light"] .mobile-dock{background:#fff!important;border-color:#d7e1d9!important}
+.app[data-board-theme="light"] .right.mobile-open{background:#fff!important}
+.theme-switch{display:inline-flex;align-items:center;gap:4px;padding:3px;border:1px solid var(--line2);border-radius:10px;background:var(--panel);white-space:nowrap}
+.theme-switch button{border:0;border-radius:7px;padding:6px 8px;background:transparent;color:var(--muted);font-size:11px}
+.theme-switch button.active{background:#1b3524;color:#7af0a5}
+.app[data-board-theme="light"] .theme-switch button.active{background:#dff4e5;color:#176b3b}
+@media(max-width:760px){.theme-switch{gap:1px}.theme-switch button{padding:5px 6px;font-size:9px}}
+</style>
+<script>
+(()=>{const app=document.querySelector('.app'),top=document.querySelector('.topbar');if(!app||!top)return;
+const sw=document.createElement('div');sw.className='theme-switch';sw.innerHTML='<button type="button" data-theme="dark">Чёрная</button><button type="button" data-theme="light">Белая</button>';
+const camera=document.getElementById('cameraExportBtn');if(camera)camera.before(sw);else (top.querySelector('.top-actions')||top).prepend(sw);
+function setTheme(t){app.dataset.boardTheme=t;sw.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.theme===t));try{localStorage.setItem('rampage-board-theme',t)}catch(e){}}
+let theme='dark';try{theme=localStorage.getItem('rampage-board-theme')||'dark'}catch(e){}setTheme(theme);
+sw.addEventListener('click',e=>{const b=e.target.closest('button[data-theme]');if(b)setTheme(b.dataset.theme)});
+})();
+</script>
 </body>
 </html>
 <style>
