@@ -119,3 +119,71 @@ $('selectMode').onclick=()=>setMode('select');$('connectMode').onclick=()=>setMo
 #emptyState p:after{content:"Добавляй обычные текстовые надписи и соединяй их стрелками. Никакие файлы для начала не нужны.";font-size:12px}
 #emptyState #demoBtn{display:none}
 </style>
+
+<style id="rampage-device-layouts">
+/* Two intentionally separate workspace layouts */
+.device-switch{display:flex;gap:3px;padding:3px;border:1px solid #2d4434;background:#0b140e;border-radius:9px}
+.device-switch button{border:0;background:transparent;color:#8fa394;padding:7px 9px;border-radius:6px;font-size:11px;font-weight:700}
+.device-switch button.active{background:#1b3524;color:#7af0a5}
+.app.device-desktop{grid-template-columns:54px minmax(0,1fr) 320px!important;grid-template-rows:58px minmax(0,1fr)!important;grid-template-areas:"top top top" "rail board right"!important}
+.app.device-desktop .rail{display:flex!important}
+.app.device-desktop .left{display:none!important}
+.app.device-desktop .right{position:relative!important;inset:auto!important;grid-area:right!important;width:auto!important;max-height:none!important;transform:none!important;border:0!important;border-left:1px solid #26372c!important;border-radius:0!important;box-shadow:none!important}
+.app.device-desktop .board-toolbar{left:16px!important;right:16px!important;top:14px!important;flex-wrap:nowrap!important}
+.app.device-mobile{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:52px minmax(0,1fr) 62px!important;grid-template-areas:"top" "board" "dock"!important}
+.app.device-mobile .rail,.app.device-mobile .left{display:none!important}
+.app.device-mobile .topbar{padding:0 8px!important;gap:6px!important}
+.app.device-mobile .brand{min-width:0!important}
+.app.device-mobile .brandname{font-size:10px!important;letter-spacing:1px!important}
+.app.device-mobile .slash,.app.device-mobile .status{display:none!important}
+.app.device-mobile .project-name{width:78px!important;font-size:10px!important}
+.app.device-mobile .top-actions .btn{padding:6px 7px!important;font-size:10px!important}
+.app.device-mobile #saveBtn .labeltext{display:none!important}
+.app.device-mobile #analyzeBtn{display:none!important}
+.app.device-mobile .device-switch button{padding:6px 7px!important;font-size:9px!important}
+.app.device-mobile .board-wrap{grid-area:board!important}
+.app.device-mobile .board-toolbar{top:8px!important;left:6px!important;right:6px!important;flex-wrap:wrap!important;gap:4px!important}
+.app.device-mobile .board-toolbar .toolbar-spacer{display:none!important}
+.app.device-mobile .board-toolbar .searchbox{width:84px!important}
+.app.device-mobile .toolbtn{padding:8px 7px!important;font-size:10px!important}
+.app.device-mobile .right{position:absolute!important;z-index:30!important;left:8px!important;right:8px!important;top:auto!important;bottom:8px!important;width:auto!important;max-height:60%!important;transform:translateY(calc(100% + 20px))!important;border:1px solid #385340!important;border-radius:14px!important}
+.app.device-mobile .right.mobile-open{transform:translateY(0)!important}
+.mobile-dock{grid-area:dock;display:none;align-items:center;justify-content:space-around;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:#0a120d;border-top:1px solid #26372c;z-index:12}
+.mobile-dock button{flex:1;min-width:0;height:42px;border:1px solid #2b4131;border-radius:10px;background:#101b14;color:#b5c9ba;font-size:11px;font-weight:650}
+.mobile-dock button.primary{background:#42e58b;color:#07130b;border-color:#42e58b}
+.app.device-mobile .mobile-dock{display:flex}
+.app.device-mobile .board-status{bottom:8px!important;left:8px!important;font-size:9px!important}
+.app.device-mobile .minimap{display:none!important}
+.app.device-mobile .node{width:190px!important}
+.app.device-mobile .free-text{font-size:14px!important}
+@media(max-width:760px){
+ .device-switch button{padding:5px 6px;font-size:9px}
+}
+</style>
+<script>
+(()=> {
+ const app=document.querySelector('.app'), top=document.querySelector('.topbar');
+ if(!app||!top)return;
+ const switcher=document.createElement('div');switcher.className='device-switch';switcher.innerHTML='<button type="button" data-layout="desktop">ПК</button><button type="button" data-layout="mobile">Телефон</button>';
+ const brand=top.querySelector('.brand');brand?.after(switcher);
+ const dock=document.createElement('nav');dock.className='mobile-dock';dock.innerHTML='<button data-action="select">Выбор</button><button data-action="connect">Стрелка</button><button class="primary" data-action="add">＋ Текст</button><button data-action="inspector">Свойства</button>';
+ app.appendChild(dock);
+ function setLayout(mode){
+   app.classList.remove('device-mobile','device-desktop');app.classList.add('device-'+mode);
+   switcher.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.layout===mode));
+   document.querySelector('meta[name="theme-color"]')?.setAttribute('content',mode==='mobile'?'#0a120d':'#090d0b');
+   try{localStorage.setItem('rampage-layout',mode)}catch(e){}
+   window.dispatchEvent(new Event('resize'));
+ }
+ let initial='desktop';try{initial=localStorage.getItem('rampage-layout')||(matchMedia('(max-width:760px)').matches?'mobile':'desktop')}catch(e){if(matchMedia('(max-width:760px)').matches)initial='mobile'}
+ switcher.addEventListener('click',e=>{const b=e.target.closest('button[data-layout]');if(b)setLayout(b.dataset.layout)});
+ dock.addEventListener('click',e=>{
+   const b=e.target.closest('button[data-action]');if(!b)return;
+   if(b.dataset.action==='select')document.getElementById('selectMode')?.click();
+   if(b.dataset.action==='connect')document.getElementById('connectMode')?.click();
+   if(b.dataset.action==='add')document.getElementById('addNodeBtn')?.click();
+   if(b.dataset.action==='inspector')document.getElementById('inspector')?.classList.toggle('mobile-open');
+ });
+ setLayout(initial);
+})();
+</script>
