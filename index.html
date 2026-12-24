@@ -231,6 +231,41 @@ sw.addEventListener('click',e=>{const b=e.target.closest('button[data-theme]');i
  },true);
 })();
 </script>
+
+<style id="rampage-text-sized-objects">
+/* Text objects shrink-wrap their actual contents instead of keeping card dimensions */
+.app .node[data-type]{
+ width:fit-content!important;
+ min-width:0!important;
+ min-height:0!important;
+ height:auto!important;
+ max-width:min(360px,78vw)!important;
+ padding:0!important;
+ overflow:visible!important;
+ border:0!important;
+ border-radius:0!important;
+ background:transparent!important;
+ box-shadow:none!important;
+}
+.app .node[data-type] .free-text{
+ display:block!important;
+ width:fit-content!important;
+ min-width:0!important;
+ min-height:0!important;
+ max-width:min(360px,78vw)!important;
+ height:auto!important;
+ padding:0!important;
+ margin:0!important;
+ white-space:pre-wrap!important;
+ overflow-wrap:anywhere!important;
+}
+.app .node.selected{outline:1px dashed #73f0a2!important;outline-offset:5px!important}
+.app .node.selected:after{display:none!important}
+.app[data-board-theme="light"] .node.selected{outline-color:#25834d!important}
+.app .node.inline-editing{outline:1px solid var(--green)!important;outline-offset:5px!important}
+.app .node.inline-editing .free-text{min-width:1ch!important;min-height:1.4em!important;max-width:min(360px,78vw)!important}
+</style>
+
 </body>
 </html>
 <style>
