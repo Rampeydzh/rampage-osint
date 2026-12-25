@@ -236,11 +236,11 @@ function createNote(x,y){
 function beginEdit(id){
  const n=noteById(id),el=notesLayer.querySelector('.note[data-id="'+id+'"]');if(!n||!el)return;
  selected=id;editing=id;el.classList.add('editing');$('inspector').classList.remove('open');
- const text=el.querySelector('.note-text');text.contentEditable='true';text.setAttribute('spellcheck','false');text.focus();
+ const text=el.querySelector('.note-text');text.contentEditable='true';text.setAttribute('spellcheck','false');text.setAttribute('role','textbox');text.setAttribute('aria-multiline','true');text.setAttribute('inputmode','text');text.focus();
  const range=document.createRange();range.selectNodeContents(text);range.collapse(false);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
  text.oninput=()=>{n.text=text.innerText.replace(/\r/g,'');scheduleSave()};
  text.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();text.blur()}if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();text.blur()}};
- text.onblur=()=>{n.text=text.innerText.replace(/\r/g,'');editing=null;if(!n.text.trim()){state.notes=state.notes.filter(item=>item.id!==id);if(selected===id)selected=null}scheduleSave();render()};
+ text.onblur=()=>{n.text=text.innerText.replace(/\r/g,'');editing=null;scheduleSave();render()};
 }
 function deleteSelected(){
  if(!selected)return;
