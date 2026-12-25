@@ -203,11 +203,12 @@ body.light .note-text{text-shadow:none}
   <div class="hud"><b id="modeLabel">ВЫБОР</b><span id="stats">0 надписей · 0 связей</span></div>
  </main>
  <section id="graphView" class="graph-view" aria-label="Карта связей">
-  <header class="graph-head"><div><div class="graph-kicker">RAMPAGE / INTELLIGENCE MAP</div><strong>3D-КАРТА СВЯЗЕЙ</strong><small id="graphSubline">Узлы и отношения на основе текущей доски</small></div><button class="btn" id="graphRefresh">↻ Обновить</button></header>
+  <header class="graph-head"><div><div class="graph-kicker">RAMPAGE / INTELLIGENCE MAP</div><strong>КАРТА И ОТЧЁТ</strong><small id="graphSubline">Структурная схема объектов и источников</small></div><div class="graph-head-actions"><button class="btn active" id="graphNetworkMode">Сеть</button><button class="btn" id="graphReportMode">Отчёт</button><button class="btn" id="graphRefresh">↻ Обновить</button></div></header>
   <div class="graph-content">
    <div class="graph-stage" id="graphStage"><svg id="graphSvg" role="img" aria-label="Граф связанных заметок"></svg><div id="graphEmpty" class="graph-empty" hidden>Добавь надписи и соедини их — здесь появится карта связей.</div><div class="graph-zoom" aria-label="Масштаб карты"><button id="graphZoomOut" title="Отдалить">−</button><output id="graphZoomValue">100%</output><button id="graphZoomIn" title="Приблизить">+</button><button id="graphZoomReset" title="Сбросить масштаб">⟲</button></div><div class="graph-legend"><i></i> Объект <span>—</span> Связь</div><div class="graph-hint">Колесо мыши — масштаб · перетаскивание — перемещение</div></div>
    <aside class="ai-panel"><div class="ai-head"><span class="ai-orb">✳</span><div><b>ИИ-АНАЛИТИК</b><small>Структурный анализ доски</small></div><span class="ai-live">LOCAL</span></div><div id="aiResults" class="ai-results"></div><div class="ai-query"><label for="aiQuestion">ВОПРОС ПО ДОСКЕ</label><textarea id="aiQuestion" rows="3" placeholder="Например: какие объекты связаны с этим именем?"></textarea><button class="btn primary" id="aiAsk">Проанализировать</button></div><div class="ai-foot">Локальный анализ текста и связей. Данные не удаляются и не изменяются.</div></aside>
   </div>
+  <section id="reportCanvas" class="report-canvas" hidden></section>
  </section>
  <button id="graphToggle" class="graph-toggle" type="button" aria-pressed="false" title="Открыть 3D-карту связей"><span class="graph-toggle-icon">◉</span><span class="graph-toggle-label">СЕТЬ</span></button>
  <aside id="inspector" class="inspector">
@@ -226,7 +227,7 @@ const STORAGE='rampage-independent-board-v1';
 let state={title:'Новая доска',notes:[],edges:[],strokes:[]};
 let theme='dark',mode='select',selected=null,arrowFrom=null,selectedEdge=-1,edgeStyle='line',zoom=.85,tx=0,ty=0;
 let pan=null,drag=null,drawing=null,connecting=null,lastTap=null,lastDouble=0,editing=null,saveTimer=null,graphActive=false;
-let graphCam={scale:1,x:0,y:0},graphBase={w:900,h:600},graphPan=null;
+let graphCam={scale:1,x:0,y:0},graphBase={w:900,h:600},graphPan=null,graphMode='network';
 let historyPast=[],historyFuture=[],historyLast='',historyTimer=null,historyMute=false;
 function uid(){return 'n_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7)}
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -371,10 +372,13 @@ function renderGraph(){
  const nodes=list.map((n,i)=>{const p=pos.get(n.id),degree=links.filter(e=>e.from===n.id||e.to===n.id).length,r=17+Math.min(13,degree*2),fill=i%4===0?'sphereB':'sphereA',label=(n.text||'Без названия').replace(/\s+/g,' ').slice(0,23);return '<g class="graph-node" data-note-id="'+graphEscape(n.id)+'" transform="translate('+p.x+' '+p.y+')" style="--float-delay:-'+(i*.43%4)+'s"><circle r="'+(r+13)+'" fill="#58cda0" opacity=".045" filter="url(#sphereGlow)"/><circle r="'+r+'" fill="url(#'+fill+')" stroke="#b7f7d2" stroke-opacity=".62" stroke-width="1.2"/><ellipse cx="'+(-r*.25)+'" cy="'+(-r*.48)+'" rx="'+(r*.32)+'" ry="'+(r*.15)+'" fill="#fff" opacity=".42" transform="rotate(-28)"/><circle cx="'+(r*.28)+'" cy="'+(r*.35)+'" r="'+(r*.55)+'" fill="#071b19" opacity=".12"/><text y="'+(r+20)+'" text-anchor="middle">'+graphEscape(label)+'</text><title>'+graphEscape(n.text||'Без названия')+'</title></g>'}).join('');
  svg.innerHTML=defs+'<g class="graph-links">'+lines+'</g><g class="graph-nodes">'+nodes+'</g>';updateGraphViewBox();
 }
+function reportComponents(){const nodes=state.notes,adj=new Map(nodes.map(n=>[n.id,[]]));state.edges.forEach(e=>{if(e.from&&e.to&&adj.has(e.from)&&adj.has(e.to)){adj.get(e.from).push(e.to);adj.get(e.to).push(e.from)}});const seen=new Set(),groups=[];nodes.forEach(n=>{if(seen.has(n.id))return;const ids=[],queue=[n.id];seen.add(n.id);while(queue.length){const id=queue.shift();ids.push(id);(adj.get(id)||[]).forEach(next=>{if(!seen.has(next)){seen.add(next);queue.push(next)}})}const members=ids.map(id=>noteById(id)).filter(Boolean),degree=id=>(adj.get(id)||[]).length;members.sort((a,b)=>degree(b.id)-degree(a.id));groups.push({members,ids,edges:state.edges.filter(e=>ids.includes(e.from)&&ids.includes(e.to))})});return groups.sort((a,b)=>b.members.length-a.members.length)}
+function renderOsintReport(){const root=$('reportCanvas');if(!root)return;const groups=reportComponents(),notes=state.notes,edges=state.edges.filter(e=>e.from&&e.to&&noteById(e.from)&&noteById(e.to)),sources=notes.filter(n=>n.sourceUrl),pending=notes.filter(n=>n.reviewStatus==='verify').length,confirmed=notes.filter(n=>n.reviewStatus==='confirmed').length,drafts=notes.filter(n=>(n.reviewStatus||'draft')==='draft').length,loose=state.edges.filter(e=>Array.isArray(e.points)&&e.points.length>1).length;const status=n=>{const k=n.reviewStatus||'draft';return k==='confirmed'?'<span class="report-status confirmed">ПОДТВЕРЖДЕНО</span>':k==='verify'?'<span class="report-status verify">ПРОВЕРИТЬ</span>':'<span class="report-status draft">ЧЕРНОВИК</span>'};const itemCard=n=>'<article class="report-entity"><div class="report-entity-top"><div><span class="report-kicker">ОБЪЕКТ / '+esc(n.tag||'БЕЗ МЕТКИ')+'</span><h3>'+esc(n.text||'Без названия')+'</h3></div>'+status(n)+'</div>'+(n.sourceUrl?'<a class="report-source" href="'+esc(n.sourceUrl)+'" target="_blank" rel="noopener noreferrer">↗ '+esc(n.sourceUrl)+'</a>':'<span class="report-no-source">Источник не указан</span>')+((n.comments||[]).length?'<div class="report-notes"><b>Примечания</b>'+n.comments.map(c=>'<p>'+esc(c.text)+'</p>').join('')+'</div>':'')+'</article>';const groupsHtml=groups.map((g,i)=>'<section class="report-cluster"><div class="report-cluster-head"><span>КЛАСТЕР '+String(i+1).padStart(2,'0')+'</span><b>'+g.members.length+' объектов</b><small>'+g.edges.length+' связей</small></div><div class="report-entities">'+g.members.map(itemCard).join('')+'</div>'+(g.edges.length?'<div class="report-relations"><div class="report-section-label">ЗАФИКСИРОВАННЫЕ СВЯЗИ</div>'+g.edges.map(e=>'<div class="report-relation"><span>'+esc(noteById(e.from)?.text||'Объект')+'</span><i>— связь →</i><span>'+esc(noteById(e.to)?.text||'Объект')+'</span></div>').join('')+'</div>':'')+'</section>').join('');root.innerHTML='<div class="report-toolbar"><span>RAMPAGE / STRUCTURED INTELLIGENCE REPORT</span><div><button type="button" class="btn" id="reportBackToNetwork">← К карте</button><button type="button" class="btn primary" id="printOsintReport">Печать / PDF</button></div></div><article class="report-page"><header class="report-title-block"><div><div class="report-kicker">ОТЧЁТ ПО РАБОЧЕЙ ДОСКЕ</div><h1>'+esc(state.title||'Без названия')+'</h1><p>Структурированная сводка объектов, связей, пометок и источников.</p></div><div class="report-ref">R//<small>RAMPAGE</small></div></header><div class="report-meta-line"><span>СФОРМИРОВАНО: '+new Date().toLocaleString('ru-RU')+'</span><span>ТИП: ЛОКАЛЬНАЯ СТРУКТУРНАЯ СВОДКА</span></div><div class="report-stat-grid"><div><b>'+notes.length+'</b><span>ОБЪЕКТОВ</span></div><div><b>'+edges.length+'</b><span>СВЯЗЕЙ</span></div><div><b>'+groups.length+'</b><span>КЛАСТЕРОВ</span></div><div><b>'+sources.length+'</b><span>ИСТОЧНИКОВ</span></div></div><section class="report-summary"><div class="report-section-label">01 / СВОДКА</div><p>На доске зафиксировано <b>'+notes.length+'</b> объектов, объединённых в <b>'+groups.length+'</b> групп связности. Между объектами отмечено <b>'+edges.length+'</b> связей. Для '+sources.length+' объектов добавлены ссылки на источники.</p><div class="report-status-line"><span>'+confirmed+' подтверждено вручную</span><span>'+pending+' требуют проверки</span><span>'+draft+' черновиков</span></div></section><section class="report-data-section"><div class="report-section-label">02 / КАРТА ОБЪЕКТОВ И ГРУПП</div>'+(groupsHtml||'<div class="report-empty">Пока нет заметок. Добавь объекты на доску, чтобы собрать отчёт.</div>')+'</section>'+(loose?'<section class="report-summary"><div class="report-section-label">03 / СВОБОДНЫЕ СТРЕЛКИ</div><p>'+loose+' стрелок нарисованы от руки. Они показаны на исходной доске, но не имеют привязки к паре объектов в этом отчёте.</p></section>':'')+'<footer class="report-foot"><b>МЕТОДИКА И ОГРАНИЧЕНИЯ</b><p>Отчёт автоматически группирует заметки по явно созданным связям. Статусы «Подтверждено», «Проверить» и «Черновик» назначаются пользователем вручную. Наличие ссылки не доказывает достоверность утверждения. Эта сводка не устанавливает причинность, личность или виновность.</p><span>RAMPAGE // LOCAL ANALYSIS · '+new Date().getFullYear()+'</span></footer></article>';const back=$('reportBackToNetwork');if(back)back.onclick=()=>switchGraphMode('network');const print=$('printOsintReport');if(print)print.onclick=()=>window.print()}
+function switchGraphMode(mode){graphMode=mode==='report'?'report':'network';const view=$('graphView');view.classList.toggle('report-mode',graphMode==='report');$('graphNetworkMode').classList.toggle('active',graphMode==='network');$('graphReportMode').classList.toggle('active',graphMode==='report');if(graphMode==='report')renderOsintReport();else renderGraph()}
 function toggleGraph(force){
  graphActive=typeof force==='boolean'?force:!graphActive;workspace.classList.toggle('graph-active',graphActive);
  const b=$('graphToggle');b.classList.toggle('active',graphActive);b.setAttribute('aria-pressed',String(graphActive));b.title=graphActive?'Вернуться к доске':'Открыть 3D-карту связей';b.querySelector('.graph-toggle-label').textContent=graphActive?'ДОСКА':'СЕТЬ';b.querySelector('.graph-toggle-icon').textContent=graphActive?'↩':'◉';
- if(graphActive){renderGraph();renderBoardAnalysis();$('inspector').classList.remove('open')}else{render();$('saveStatus').textContent='Сохранено локально'}
+ if(graphActive){switchGraphMode('network');renderBoardAnalysis();$('inspector').classList.remove('open')}else{render();$('saveStatus').textContent='Сохранено локально'}
 }
 function render(){
  notesLayer.innerHTML='';
@@ -556,6 +560,8 @@ $('zoomOut').onclick=()=>{zoom=Math.max(.15,zoom/1.15);applyTransform()};
 $('fitBtn').onclick=fitBoard;
 $('closeInspector').onclick=()=>$('inspector').classList.remove('open');
 $('graphToggle').addEventListener('click',()=>toggleGraph());
+$('graphNetworkMode').addEventListener('click',()=>switchGraphMode('network'));
+$('graphReportMode').addEventListener('click',()=>switchGraphMode('report'));
 $('graphRefresh').addEventListener('click',()=>{renderGraph();renderBoardAnalysis()});
 $('aiAsk').addEventListener('click',()=>renderBoardAnalysis($('aiQuestion').value));
 $('aiQuestion').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')renderBoardAnalysis($('aiQuestion').value)});
@@ -982,6 +988,76 @@ window.addEventListener('beforeunload',capture);
  .ai-foot{display:none}.graph-toggle{right:7px;top:auto;bottom:13px;transform:none;width:43px;min-height:58px;padding:7px 4px}
  .graph-legend{left:8px;bottom:8px}
  .graph-toggle{right:10px;top:auto;bottom:12px;min-width:112px;min-height:44px;padding:8px 12px}
+}
+</style>
+<style id="rampage-osint-report">
+.graph-head-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.graph-head-actions .btn{min-height:31px;padding:6px 10px;font-size:10px}
+.graph-head-actions .btn.active{background:#7bc995;border-color:#7bc995;color:#102317}
+.report-canvas{position:absolute;inset:66px 0 0;overflow:auto;padding:22px;background:#101713}
+.report-canvas[hidden]{display:none}
+.graph-view.report-mode .graph-content{display:none}
+.graph-view.report-mode .report-canvas{display:block}
+.report-toolbar{max-width:1080px;margin:0 auto 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;color:#779282;font-size:9px;letter-spacing:1px}
+.report-toolbar>div{display:flex;gap:7px}
+.report-page{max-width:1080px;margin:0 auto;padding:34px 38px;background:#f2f4ef;color:#1d2821;border-radius:10px;box-shadow:0 20px 60px #0006}
+.report-title-block{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
+.report-kicker,.report-section-label{font-size:9px;letter-spacing:1.7px;font-weight:850;color:#477657}
+.report-title-block h1{font-size:clamp(25px,4vw,40px);line-height:1.05;letter-spacing:-1px;margin:10px 0 7px;color:#17241b;overflow-wrap:anywhere}
+.report-title-block p{font-size:12px;color:#637068;margin:0}
+.report-ref{width:64px;height:64px;display:grid;place-content:center;text-align:center;background:#18271d;color:#9bdfaa;border-radius:9px;font-size:20px;font-weight:900;flex:0 0 auto}
+.report-ref small{font-size:7px;letter-spacing:1px}
+.report-meta-line{display:flex;justify-content:space-between;flex-wrap:wrap;gap:7px;margin:24px 0 13px;padding:9px 0;border-top:1px solid #d4dbd2;border-bottom:1px solid #d4dbd2;color:#778179;font-size:8px;letter-spacing:.8px}
+.report-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:15px 0 22px}
+.report-stat-grid>div{padding:12px;border:1px solid #d6ddd4;border-radius:8px;background:#e9eee7}
+.report-stat-grid b,.report-stat-grid span{display:block}
+.report-stat-grid b{font-size:25px;color:#1f3828}
+.report-stat-grid span{font-size:8px;color:#778179;letter-spacing:1px;margin-top:4px}
+.report-summary{padding:15px 17px;border-left:3px solid #4c8b5c;background:#e8eee6;margin:17px 0}
+.report-summary p{font-size:11px;line-height:1.65;color:#46534a;margin:8px 0}
+.report-status-line{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.report-status-line span{padding:4px 7px;border:1px solid #cbd5ca;border-radius:5px;color:#516454;font-size:9px}
+.report-data-section{margin-top:25px}
+.report-cluster{margin:13px 0 18px;padding:14px;border:1px solid #d6ddd4;border-radius:9px;background:#f8f9f6;break-inside:avoid}
+.report-cluster-head{display:flex;align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px solid #e0e5de}
+.report-cluster-head>span{font-size:9px;letter-spacing:1px;color:#4d8059;font-weight:850}
+.report-cluster-head>b{margin-left:auto;font-size:10px;color:#394a3d}
+.report-cluster-head>small{font-size:9px;color:#7a857d}
+.report-entities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding-top:11px}
+.report-entity{min-width:0;padding:11px;border:1px solid #e0e5de;border-radius:7px;background:#fff}
+.report-entity-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.report-entity h3{font-size:12px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0 7px;color:#1e2d22}
+.report-entity .report-kicker{font-size:7px;color:#778a7a}
+.report-status{display:inline-flex;flex:0 0 auto;padding:3px 5px;border-radius:4px;font-size:7px;font-weight:850;letter-spacing:.4px}
+.report-status.confirmed{background:#e1f0e2;color:#30683b}
+.report-status.verify{background:#f6efd9;color:#87651b}
+.report-status.draft{background:#eaede9;color:#667268}
+.report-source{display:block;color:#3b7650;font-size:9px;overflow-wrap:anywhere;text-decoration:none}
+.report-no-source{font-size:9px;color:#8b958d}
+.report-notes{border-top:1px solid #edf0ec;margin-top:9px;padding-top:7px}
+.report-notes b{font-size:8px;letter-spacing:.8px;color:#78847a}
+.report-notes p{font-size:9px;color:#59665c;line-height:1.5;white-space:pre-wrap;margin:5px 0}
+.report-relations{margin-top:12px;padding-top:10px;border-top:1px solid #e0e5de}
+.report-relation{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #edf0ec;font-size:9px;color:#3e4e42}
+.report-relation span{overflow-wrap:anywhere}.report-relation i{font-style:normal;color:#51825e;font-size:8px}
+.report-empty{padding:30px;border:1px dashed #c5d0c4;text-align:center;color:#718075;font-size:11px}
+.report-foot{margin-top:26px;padding-top:13px;border-top:1px solid #d4dbd2}
+.report-foot b{font-size:8px;letter-spacing:1px;color:#477657}
+.report-foot p{font-size:9px;line-height:1.6;color:#647067;max-width:820px}
+.report-foot span{display:block;text-align:right;margin-top:20px;color:#829087;font-size:7px;letter-spacing:1px}
+@media(max-width:760px){.graph-head-actions{gap:3px}.graph-head-actions .btn{font-size:8px;padding:5px 7px}.report-canvas{inset:56px 0 0;padding:9px}.report-page{padding:17px 13px}.report-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.report-entities{grid-template-columns:1fr}.report-relation{font-size:8px}.report-toolbar{font-size:7px}.report-toolbar .btn{font-size:9px;padding:5px 7px}}
+@media print{
+ @page{size:A4;margin:14mm}
+ html,body{height:auto!important;overflow:visible!important;background:#fff!important}
+ .coop-sidebar,.coop-scrim,.topbar,.toolbar,.coop-home,.graph-head,#inspector,.graph-toggle{display:none!important}
+ .shell,.workspace{display:block!important;height:auto!important;min-height:0!important;overflow:visible!important}
+ .graph-view{display:block!important;position:static!important;inset:auto!important;overflow:visible!important;background:#fff!important;color:#111!important}
+ .graph-content{display:none!important}
+ .report-canvas{display:block!important;position:static!important;overflow:visible!important;padding:0!important;background:#fff!important}
+ .report-toolbar{display:none!important}
+ .report-page{max-width:none!important;margin:0!important;padding:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important}
+ .report-cluster,.report-entity,.report-summary,.report-stat-grid>div{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .report-title-block h1{font-size:28px}
 }
 </style>
 </body>
