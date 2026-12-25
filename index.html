@@ -192,7 +192,7 @@ body.light .note-text{text-shadow:none}
  <div class="coop-section-head"><h2>Недавние доски</h2><button id="coopAllBoards">Все доски →</button></div>
  <div id="coopRecentBoards" class="coop-recent-grid"><button class="coop-recent-card" id="coopOpenRecent"><div class="coop-preview">⌁　⌁<br>　╲　╱<br>　　⌁</div><b id="coopRecentTitle">Новая доска</b><small>Открыть рабочее полотно →</small></button></div>
  <div class="coop-home-foot">RAMPAGE // локальная версия</div>
-</section><div class="workspace">
+</section><div class="workspace" id="workspace">
  <main id="viewport" class="viewport" aria-label="Бесконечная доска">
   <div id="world" class="world">
    <svg id="vectors" viewBox="0 0 5200 4200" aria-hidden="true"><defs><marker id="arrowhead" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L0 6 L9 3 z" fill="#83c58b"/></marker></defs><g id="edgeLayer"></g><g id="strokeLayer"></g><path id="connectionPreview" class="edge" d="" marker-end="url(#arrowhead)" style="display:none;stroke-dasharray:6 5;opacity:.7"/></svg>
@@ -201,6 +201,14 @@ body.light .note-text{text-shadow:none}
   <div id="emptyHint" class="empty-hint"><strong>Пустое полотно</strong>Дважды нажми на доску, чтобы создать надпись.<br>Перетаскивай свободное место, чтобы двигать поле.</div>
   <div class="hud"><b id="modeLabel">ВЫБОР</b><span id="stats">0 надписей · 0 связей</span></div>
  </main>
+ <section id="graphView" class="graph-view" aria-label="Карта связей">
+  <header class="graph-head"><div><div class="graph-kicker">RAMPAGE / INTELLIGENCE MAP</div><strong>3D-КАРТА СВЯЗЕЙ</strong><small id="graphSubline">Узлы и отношения на основе текущей доски</small></div><button class="btn" id="graphRefresh">↻ Обновить</button></header>
+  <div class="graph-content">
+   <div class="graph-stage" id="graphStage"><svg id="graphSvg" role="img" aria-label="Граф связанных заметок"></svg><div id="graphEmpty" class="graph-empty" hidden>Добавь надписи и соедини их — здесь появится карта связей.</div><div class="graph-legend"><i></i> Объект <span>—</span> Связь</div></div>
+   <aside class="ai-panel"><div class="ai-head"><span class="ai-orb">✳</span><div><b>ИИ-АНАЛИТИК</b><small>Структурный анализ доски</small></div><span class="ai-live">LOCAL</span></div><div id="aiResults" class="ai-results"></div><div class="ai-query"><label for="aiQuestion">ВОПРОС ПО ДОСКЕ</label><textarea id="aiQuestion" rows="3" placeholder="Например: какие объекты связаны с этим именем?"></textarea><button class="btn primary" id="aiAsk">Проанализировать</button></div><div class="ai-foot">Локальный анализ текста и связей. Данные не удаляются и не изменяются.</div></aside>
+  </div>
+ </section>
+ <button id="graphToggle" class="graph-toggle" type="button" aria-pressed="false" title="Открыть 3D-карту связей"><span class="graph-toggle-icon">◉</span><span class="graph-toggle-label">СЕТЬ</span></button>
  <aside id="inspector" class="inspector">
   <div class="inspector-head"><strong>ОБСУЖДЕНИЕ</strong><button class="btn inspector-close" id="closeInspector">Закрыть</button></div>
   <div id="inspectorBody"><div class="inspector-muted">Выбери надпись, чтобы посмотреть комментарии к ней.</div></div>
@@ -212,11 +220,11 @@ body.light .note-text{text-shadow:none}
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id);
-const viewport=$('viewport'),world=$('world'),notesLayer=$('notes'),edgeLayer=$('edgeLayer'),strokeLayer=$('strokeLayer');
+const viewport=$('viewport'),world=$('world'),notesLayer=$('notes'),edgeLayer=$('edgeLayer'),strokeLayer=$('strokeLayer'),workspace=$('workspace'),graphSvg=$('graphSvg');
 const STORAGE='rampage-independent-board-v1';
 let state={title:'Новая доска',notes:[],edges:[],strokes:[]};
 let theme='dark',mode='select',selected=null,arrowFrom=null,selectedEdge=-1,edgeStyle='square',zoom=.85,tx=0,ty=0;
-let pan=null,drag=null,drawing=null,connecting=null,lastTap=null,lastDouble=0,editing=null,saveTimer=null;
+let pan=null,drag=null,drawing=null,connecting=null,lastTap=null,lastDouble=0,editing=null,saveTimer=null,graphActive=false;
 function uid(){return 'n_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7)}
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function noteById(id){return state.notes.find(n=>n.id===id)}
@@ -280,6 +288,54 @@ function drawEdges(){
   parts.push('<path class="edge-hit" data-edge-index="'+i+'" d="'+d+'" fill="none" stroke="#ffffff" stroke-opacity="0.01" stroke-width="26" pointer-events="stroke" style="pointer-events:stroke;cursor:pointer"/><path class="edge'+(selectedEdge===i?' selected-edge':'')+'" data-edge-index="'+i+'" d="'+d+'" fill="none" pointer-events="stroke" style="stroke:'+color+';stroke-width:'+width+'px;pointer-events:stroke;cursor:pointer"/><path class="edge-head" data-edge-index="'+i+'" d="'+headD+'" fill="'+color+'" style="cursor:pointer;pointer-events:all"/>');
  });
  edgeLayer.innerHTML=parts.join('');
+}
+function graphEscape(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function graphLayout(){
+ const list=state.notes.slice(),w=Math.max(320,$('graphStage').clientWidth||900),h=Math.max(300,$('graphStage').clientHeight||600),cx=w/2,cy=h/2;
+ const pos=new Map(),n=list.length;if(!n)return {list,pos,w,h};
+ list.forEach((note,i)=>{const a=(Math.PI*2*i/Math.max(1,n))-Math.PI/2;const r=Math.min(w,h)*(.23+(i%3)*.025);pos.set(note.id,{x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r,vx:0,vy:0,z:Math.sin(a)})});
+ const links=state.edges.filter(e=>e.from&&e.to&&pos.has(e.from)&&pos.has(e.to));
+ for(let step=0;step<115;step++){
+  const forces=new Map(list.map(x=>[x.id,{x:0,y:0}]));
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const a=pos.get(list[i].id),b=pos.get(list[j].id),dx=b.x-a.x,dy=b.y-a.y,d=Math.max(1,Math.hypot(dx,dy)),f=10500/(d*d);forces.get(list[i].id).x-=dx/d*f;forces.get(list[i].id).y-=dy/d*f;forces.get(list[j].id).x+=dx/d*f;forces.get(list[j].id).y+=dy/d*f}
+  links.forEach(e=>{const a=pos.get(e.from),b=pos.get(e.to),dx=b.x-a.x,dy=b.y-a.y,d=Math.max(1,Math.hypot(dx,dy)),f=(d-150)*.012;forces.get(e.from).x+=dx/d*f;forces.get(e.from).y+=dy/d*f;forces.get(e.to).x-=dx/d*f;forces.get(e.to).y-=dy/d*f});
+  list.forEach(note=>{const p=pos.get(note.id),f=forces.get(note.id);p.vx=(p.vx+f.x)*.78;p.vy=(p.vy+f.y)*.78;p.x=Math.max(65,Math.min(w-65,p.x+p.vx));p.y=Math.max(70,Math.min(h-65,p.y+p.vy))});
+ }
+ return {list,pos,w,h,links};
+}
+function graphAnalysis(){
+ const notes=state.notes,edges=state.edges.filter(e=>e.from&&e.to&&noteById(e.from)&&noteById(e.to)),adj=new Map(notes.map(n=>[n.id,[]]));
+ edges.forEach(e=>{adj.get(e.from)?.push(e.to);adj.get(e.to)?.push(e.from)});
+ let groups=0;const seen=new Set();notes.forEach(n=>{if(seen.has(n.id))return;groups++;const q=[n.id];seen.add(n.id);while(q.length){const id=q.pop();(adj.get(id)||[]).forEach(v=>{if(!seen.has(v)){seen.add(v);q.push(v)}})}});
+ const ranked=notes.map(n=>({note:n,degree:(adj.get(n.id)||[]).length})).sort((a,b)=>b.degree-a.degree),isolated=ranked.filter(x=>!x.degree),hub=ranked[0];
+ const words={};notes.forEach(n=>(n.text||'').toLowerCase().match(/[a-zа-яё0-9]{4,}/gi)||[]).forEach(w=>{if(!/^(это|когда|чтобы|также|который|которая|есть|быть|этого|этой|этот|если|тогда|потом|здесь|there|this|that|with|from|have|will)$/i.test(w))words[w]=(words[w]||0)+1});
+ const keywords=Object.entries(words).sort((a,b)=>b[1]-a[1]).slice(0,6);
+ return {notes,edges,groups,isolated,hub,ranked,keywords};
+}
+function renderBoardAnalysis(question=''){
+ const a=graphAnalysis(),box=$('aiResults');if(!box)return;
+ const q=question.trim().toLowerCase(),tokens=q.match(/[a-zа-яё0-9]{2,}/gi)||[],matches=q?state.notes.filter(n=>tokens.some(t=>(n.text||'').toLowerCase().includes(t))):[];
+ let insight='';
+ if(q){insight=matches.length?'<div class="ai-insight"><b>Найдено совпадений: '+matches.length+'</b>'+matches.slice(0,8).map(n=>'<button class="ai-match" data-ai-note="'+graphEscape(n.id)+'">'+graphEscape((n.text||'Без названия').slice(0,100))+'</button>').join('')+'</div>':'<div class="ai-insight">Точных совпадений по словам вопроса не найдено. Попробуй использовать имя, название или ключевое слово из заметок.</div>'}
+ const top=a.hub&&a.hub.degree?'<div class="ai-insight"><b>Центральный объект</b><p>'+graphEscape(a.hub.note.text||'Без названия')+'</p><small>'+a.hub.degree+' прямых связей</small></div>':'<div class="ai-insight">Пока нет центрального объекта: соедини несколько заметок стрелками.</div>';
+ const orphan=a.isolated.length?'<div class="ai-insight"><b>Изолированные заметки · '+a.isolated.length+'</b><p>'+a.isolated.slice(0,4).map(x=>graphEscape((x.note.text||'Без названия').slice(0,48))).join(' · ')+'</p><small>У этих объектов пока нет связей.</small></div>':'<div class="ai-insight"><b>Все объекты связаны</b><small>Изолированных заметок не найдено.</small></div>';
+ const density=a.notes.length>1?Math.round((2*a.edges.length/(a.notes.length*(a.notes.length-1)))*100):0;
+ box.innerHTML='<div class="ai-metrics"><div><strong>'+a.notes.length+'</strong><small>объектов</small></div><div><strong>'+a.edges.length+'</strong><small>связей</small></div><div><strong>'+a.groups+'</strong><small>групп</small></div></div><div class="ai-insight"><b>Структура доски</b><p>'+ (a.notes.length?'Обнаружено '+a.groups+' отдельных групп объектов. Плотность прямых связей — '+density+'%.':'На доске пока нет заметок.')+'</p></div>'+top+orphan+(a.keywords.length?'<div class="ai-insight"><b>Частые ключевые слова</b><div class="ai-tags">'+a.keywords.map(x=>'<span>'+graphEscape(x[0])+' · '+x[1]+'</span>').join('')+'</div></div>':'')+insight;
+}
+function renderGraph(){
+ const svg=graphSvg;if(!svg)return;const g=graphLayout(),{list,pos,w,h,links}=g;
+ $('graphEmpty').hidden=!!list.length;$('graphSubline').textContent=list.length+' объектов · '+links.length+' связей';
+ if(!list.length){svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.innerHTML='<defs><radialGradient id="bgGlow"><stop stop-color="#254d40" stop-opacity=".3"/><stop offset="1" stop-color="#101713" stop-opacity="0"/></radialGradient></defs><circle cx="'+w/2+'" cy="'+h/2+'" r="'+Math.min(w,h)*.45+'" fill="url(#bgGlow)"/>';return}
+ const maxDegree=Math.max(1,...list.map(n=>links.filter(e=>e.from===n.id||e.to===n.id).length));
+ const defs='<defs><radialGradient id="sphereA" cx="32%" cy="25%" r="75%"><stop stop-color="#d7ffe1"/><stop offset=".18" stop-color="#79e0a4"/><stop offset=".58" stop-color="#218d70"/><stop offset="1" stop-color="#103d3b"/></radialGradient><radialGradient id="sphereB" cx="30%" cy="25%" r="78%"><stop stop-color="#dceaff"/><stop offset=".2" stop-color="#86b8f6"/><stop offset=".62" stop-color="#456dc0"/><stop offset="1" stop-color="#202d5b"/></radialGradient><linearGradient id="linkGrad"><stop stop-color="#5bdbad" stop-opacity=".1"/><stop offset=".5" stop-color="#8bdcbd" stop-opacity=".8"/><stop offset="1" stop-color="#8ab7ff" stop-opacity=".18"/></linearGradient><filter id="sphereGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+ const lines=links.map((e,i)=>{const a=pos.get(e.from),b=pos.get(e.to),mx=(a.x+b.x)/2,my=(a.y+b.y)/2-18;return '<g class="graph-link"><path d="M '+a.x+' '+a.y+' Q '+mx+' '+my+' '+b.x+' '+b.y+'" fill="none" stroke="url(#linkGrad)" stroke-width="2" opacity=".72"/><path d="M '+a.x+' '+a.y+' Q '+mx+' '+my+' '+b.x+' '+b.y+'" fill="none" stroke="#8de2bd" stroke-width="9" opacity=".035"/></g>'}).join('');
+ const nodes=list.map((n,i)=>{const p=pos.get(n.id),degree=links.filter(e=>e.from===n.id||e.to===n.id).length,r=17+Math.min(13,degree*2),fill=i%4===0?'sphereB':'sphereA',label=(n.text||'Без названия').replace(/\s+/g,' ').slice(0,23);return '<g class="graph-node" data-note-id="'+graphEscape(n.id)+'" transform="translate('+p.x+' '+p.y+')" style="--float-delay:-'+(i*.43%4)+'s"><circle r="'+(r+13)+'" fill="#58cda0" opacity=".045" filter="url(#sphereGlow)"/><circle r="'+r+'" fill="url(#'+fill+')" stroke="#b7f7d2" stroke-opacity=".62" stroke-width="1.2"/><ellipse cx="'+(-r*.25)+'" cy="'+(-r*.48)+'" rx="'+(r*.32)+'" ry="'+(r*.15)+'" fill="#fff" opacity=".42" transform="rotate(-28)"/><circle cx="'+(r*.28)+'" cy="'+(r*.35)+'" r="'+(r*.55)+'" fill="#071b19" opacity=".12"/><text y="'+(r+20)+'" text-anchor="middle">'+graphEscape(label)+'</text><title>'+graphEscape(n.text||'Без названия')+'</title></g>'}).join('');
+ svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.innerHTML=defs+'<g class="graph-links">'+lines+'</g><g class="graph-nodes">'+nodes+'</g>';
+}
+function toggleGraph(force){
+ graphActive=typeof force==='boolean'?force:!graphActive;workspace.classList.toggle('graph-active',graphActive);
+ const b=$('graphToggle');b.classList.toggle('active',graphActive);b.setAttribute('aria-pressed',String(graphActive));b.title=graphActive?'Вернуться к доске':'Открыть 3D-карту связей';b.querySelector('.graph-toggle-label').textContent=graphActive?'ДОСКА':'СЕТЬ';b.querySelector('.graph-toggle-icon').textContent=graphActive?'↩':'◉';
+ if(graphActive){renderGraph();renderBoardAnalysis();$('inspector').classList.remove('open')}else{render();$('saveStatus').textContent='Сохранено локально'}
 }
 function render(){
  notesLayer.innerHTML='';
@@ -451,6 +507,12 @@ setDeviceLayout();window.addEventListener('resize',setDeviceLayout);
 $('zoomOut').onclick=()=>{zoom=Math.max(.15,zoom/1.15);applyTransform()};
 $('fitBtn').onclick=fitBoard;
 $('closeInspector').onclick=()=>$('inspector').classList.remove('open');
+$('graphToggle').addEventListener('click',()=>toggleGraph());
+$('graphRefresh').addEventListener('click',()=>{renderGraph();renderBoardAnalysis()});
+$('aiAsk').addEventListener('click',()=>renderBoardAnalysis($('aiQuestion').value));
+$('aiQuestion').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')renderBoardAnalysis($('aiQuestion').value)});
+graphSvg.addEventListener('click',e=>{const node=e.target.closest('.graph-node');if(!node)return;selected=node.dataset.noteId;selectedEdge=-1;renderBoardAnalysis($('aiQuestion').value);graphSvg.querySelectorAll('.graph-node').forEach(x=>x.classList.toggle('chosen',x===node))});
+$('graphToggle').setAttribute('aria-pressed','false');
 $('commentsBtn').onclick=()=>{if(!selected){$('modeLabel').textContent='СНАЧАЛА ВЫБЕРИ НАДПИСЬ';return}$('inspector').classList.add('open')};
 $('search').oninput=()=>{const q=$('search').value.toLowerCase();notesLayer.querySelectorAll('.note').forEach(el=>{const n=noteById(el.dataset.id);el.style.opacity=!q||(n.text||'').toLowerCase().includes(q)?'1':'.16'})};
 function exportProject(){
@@ -484,7 +546,7 @@ document.addEventListener('keydown',e=>{
 });
 load();let stored='dark';try{stored=localStorage.getItem('rampage-board-theme-v2')||'dark'}catch(e){}applyTheme(stored);render();
 requestAnimationFrame(()=>{fitBoard();applyTransform()});
-window.addEventListener('resize',()=>{applyTransform()});
+window.addEventListener('resize',()=>{applyTransform();if(graphActive)renderGraph()});
 })();
 </script>
 
@@ -694,5 +756,46 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-sidebar-id
 updateSidebar();if(localStorage.getItem('rampage-open-board-v2')==='1'){HOME.classList.remove('visible');setNav('boards')}else{renderHome()}
 window.addEventListener('beforeunload',capture);
 })();
-</script></body>
+</script>
+<style id="rampage-3d-network-and-ai">
+.graph-toggle{position:absolute;z-index:30;right:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;width:48px;min-height:74px;padding:10px 5px;border:1px solid #47745d;border-radius:14px;background:linear-gradient(160deg,#1d332a,#101b17);color:#a9edc1;box-shadow:0 8px 28px #0007;letter-spacing:.7px;font-size:9px;font-weight:800}
+.graph-toggle-icon{font-size:22px;line-height:1}.graph-toggle.active{background:linear-gradient(160deg,#315d4b,#172b24);border-color:#91e6b0;color:#e1ffea}
+.graph-view{display:none;position:absolute;inset:0;z-index:7;min-width:0;min-height:0;background:radial-gradient(ellipse at 48% 45%,#172b25 0%,#101713 58%,#0d110f 100%);color:#e5f5ea;grid-template-rows:66px minmax(0,1fr);overflow:hidden}
+.workspace.graph-active #viewport,.workspace.graph-active #inspector{display:none!important}
+.workspace.graph-active .graph-view{display:grid}
+.graph-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;border-bottom:1px solid #ffffff16;background:#101a16cc}
+.graph-head strong,.graph-head small{display:block}.graph-head strong{font-size:13px;letter-spacing:1.4px}.graph-head small{font-size:10px;color:#82998b;margin-top:3px}.graph-kicker{font-size:8px;color:#6fba91;letter-spacing:2px;margin-bottom:3px}
+.graph-head .btn{background:#1d3027;border-color:#385544;color:#b8eac8}
+.graph-content{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:0;min-width:0}
+.graph-stage{position:relative;min-width:0;min-height:0;overflow:hidden;background-image:radial-gradient(#a2d9b51a .8px,transparent .8px);background-size:24px 24px}
+.graph-stage:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,#28664a22,transparent 65%)}
+#graphSvg{width:100%;height:100%;display:block;overflow:visible}
+.graph-node{cursor:pointer;animation:nodeFloat 7s ease-in-out infinite;animation-delay:var(--float-delay);transform-box:fill-box;transform-origin:center}
+.graph-node text{font:11px Inter,system-ui,sans-serif;fill:#d8eee0;paint-order:stroke;stroke:#0c1712;stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.graph-node:hover circle:nth-child(2),.graph-node.chosen circle:nth-child(2){stroke:#effff4;stroke-width:3;filter:drop-shadow(0 0 12px #80e6b3)}
+.graph-link{pointer-events:none}
+@keyframes nodeFloat{0%,100%{translate:0 0}50%{translate:0 -7px}}
+.graph-empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#92aa9a;font-size:12px;pointer-events:none;padding:25px}.graph-empty[hidden]{display:none}
+.graph-legend{position:absolute;left:15px;bottom:13px;display:flex;gap:8px;align-items:center;padding:7px 10px;border:1px solid #ffffff18;border-radius:9px;background:#0c1511c9;color:#8da898;font-size:9px}.graph-legend i{width:8px;height:8px;border-radius:50%;background:#75dba0;box-shadow:0 0 9px #75dba0}
+.ai-panel{min-width:0;min-height:0;overflow:auto;padding:15px;border-left:1px solid #ffffff16;background:#111a16}
+.ai-head{display:flex;align-items:center;gap:9px;padding-bottom:13px;border-bottom:1px solid #ffffff16}.ai-orb{display:grid;place-items:center;width:32px;height:32px;border-radius:11px;background:linear-gradient(145deg,#6fd5a0,#234e3c);color:#071b12;font-size:18px;box-shadow:0 0 18px #53c58b45}.ai-head b,.ai-head small{display:block}.ai-head b{font-size:10px;letter-spacing:1px}.ai-head small{font-size:9px;color:#82998b;margin-top:3px}.ai-live{margin-left:auto;color:#83d6a5;font-size:8px;letter-spacing:1px;border:1px solid #3c7656;border-radius:5px;padding:3px 5px}
+.ai-results{display:grid;gap:9px;padding:12px 0}.ai-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.ai-metrics>div{padding:9px 7px;border:1px solid #ffffff15;border-radius:9px;background:#18251e}.ai-metrics strong,.ai-metrics small{display:block}.ai-metrics strong{font-size:20px;font-weight:650;color:#a6e7bb}.ai-metrics small{font-size:8px;color:#82998b;margin-top:2px}
+.ai-insight{padding:10px;border:1px solid #ffffff15;border-radius:9px;background:#17231d;font-size:10px;line-height:1.55;color:#b9cdbf}.ai-insight b{display:block;color:#e0f3e6;font-size:10px;margin-bottom:4px}.ai-insight p{margin:3px 0}.ai-insight small{font-size:9px;color:#819b8a}
+.ai-tags{display:flex;flex-wrap:wrap;gap:5px}.ai-tags span{padding:4px 6px;border:1px solid #3b5a47;border-radius:6px;color:#a8d9b8;font-size:9px}
+.ai-query{display:grid;gap:7px;padding-top:10px;border-top:1px solid #ffffff16}.ai-query label{font-size:8px;letter-spacing:1px;color:#91b19c}.ai-query textarea{resize:vertical;min-height:65px;width:100%;border:1px solid #344a3b;border-radius:8px;padding:9px;background:#0e1712;color:#e3f2e7;font:11px/1.5 inherit;outline:none}.ai-query textarea:focus{border-color:#72bd8c}.ai-query .btn{width:100%;background:#7bc995;border-color:#7bc995;color:#0d2115}.ai-match{display:block;width:100%;margin-top:5px;text-align:left;padding:7px;border:1px solid #3a5946;border-radius:7px;background:#111e16;color:#bde7c8;font-size:10px}
+.ai-foot{font-size:8px;line-height:1.5;color:#647c6c;margin-top:12px}
+@media(max-width:900px){.graph-content{grid-template-columns:minmax(0,1fr) 270px}.graph-toggle{right:8px}}
+@media(max-width:760px){
+ .graph-view{grid-template-rows:56px minmax(0,1fr)}
+ .graph-head{padding:7px 10px}.graph-head strong{font-size:11px}.graph-head small{font-size:8px}
+ .graph-head .btn{font-size:9px;min-height:29px;padding:5px 8px}
+ .graph-content{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(180px,1fr) minmax(145px,34dvh)}
+ .ai-panel{border-left:0;border-top:1px solid #ffffff16;padding:9px 11px}
+ .ai-head{padding-bottom:7px}.ai-orb{width:26px;height:26px}.ai-results{grid-template-columns:1fr 1fr;gap:6px;padding:7px 0}.ai-metrics{grid-column:1/-1}.ai-insight{padding:7px;font-size:9px}
+ .ai-query{grid-template-columns:minmax(0,1fr) auto;align-items:end;padding-top:7px}.ai-query label{grid-column:1/-1}.ai-query textarea{min-height:42px;max-height:65px}.ai-query .btn{width:auto;min-width:100px;height:42px}
+ .ai-foot{display:none}.graph-toggle{right:7px;top:auto;bottom:13px;transform:none;width:43px;min-height:58px;padding:7px 4px}
+ .graph-legend{left:8px;bottom:8px}
+}
+</style>
+</body>
 </html>
