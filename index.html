@@ -347,7 +347,7 @@ function initGraphZoom(){
  $('graphZoomReset').onclick=()=>{graphCam={scale:1,x:0,y:0};updateGraphViewBox()};
  stage.addEventListener('wheel',e=>{e.preventDefault();setGraphZoom(graphCam.scale*(e.deltaY>0?.88:1.14),e.clientX,e.clientY)},{passive:false});
  stage.addEventListener('pointerdown',e=>{if(e.target.closest('.graph-zoom')||e.target.closest('.graph-node'))return;graphPan={id:e.pointerId,x:e.clientX,y:e.clientY,cx:graphCam.x,cy:graphCam.y};stage.setPointerCapture(e.pointerId);stage.classList.add('panning')});
- stage.addEventListener('pointermove',e=>{if(!graphPan||graphPan.id!==e.pointerId)return;const r=stage.getBoundingClientRect();graphCam.x=graphPan.cx-e.clientX+graphPan.x;graphCam.y=graphPan.cy-(e.clientY-graphPan.y)*graphBase.h/r.height;updateGraphViewBox()});
+ stage.addEventListener('pointermove',e=>{if(!graphPan||graphPan.id!==e.pointerId)return;const r=stage.getBoundingClientRect();graphCam.x=graphPan.cx-(e.clientX-graphPan.x)*graphBase.w/r.width;graphCam.y=graphPan.cy-(e.clientY-graphPan.y)*graphBase.h/r.height;updateGraphViewBox()});
  const stop=e=>{if(graphPan&&graphPan.id===e.pointerId){graphPan=null;stage.classList.remove('panning')}};
  stage.addEventListener('pointerup',stop);stage.addEventListener('pointercancel',stop);
 }
