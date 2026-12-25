@@ -271,7 +271,7 @@ function drawEdges(){
   if(style==='line')d='M '+x1+' '+y1+' L '+x2+' '+y2;
   else if(Math.abs(dx)>=Math.abs(dy)){const mid=x1+(x2-x1)/2;d='M '+x1+' '+y1+' H '+mid+' V '+y2+' H '+x2}
   else{const mid=y1+(y2-y1)/2;d='M '+x1+' '+y1+' V '+mid+' H '+x2+' V '+y2}
-  const color=e.color||'#83c58b';parts.push('<path class="edge-hit" data-edge-index="'+i+'" d="'+d+'" fill="none" stroke="#ffffff" stroke-opacity="0.01" stroke-width="26" pointer-events="stroke" style="pointer-events:stroke;cursor:pointer"/><path class="edge'+(selectedEdge===i?' selected-edge':'')+'" data-edge-index="'+i+'" d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+(e.width||2.4)+'" marker-end="url(#arrowhead)" pointer-events="stroke" style="pointer-events:stroke;cursor:pointer"/>');
+  const color=e.color||'#83c58b',width=Number(e.width)||2.4;parts.push('<path class="edge-hit" data-edge-index="'+i+'" d="'+d+'" fill="none" stroke="#ffffff" stroke-opacity="0.01" stroke-width="26" pointer-events="stroke" style="pointer-events:stroke;cursor:pointer"/><path class="edge'+(selectedEdge===i?' selected-edge':'')+'" data-edge-index="'+i+'" d="'+d+'" fill="none" marker-end="url(#arrowhead)" pointer-events="stroke" style="stroke:'+color+';stroke-width:'+width+'px;pointer-events:stroke;cursor:pointer"/>');
  });
  edgeLayer.innerHTML=parts.join('');
 }
