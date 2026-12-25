@@ -262,7 +262,7 @@ function applyTransform(){
 function fitBoard(){
  if(!state.notes.length&&!state.strokes.length&&!state.edges.some(e=>Array.isArray(e.points)&&e.points.length>1)){zoom=.85;tx=viewport.clientWidth/2-2600*zoom;ty=viewport.clientHeight/2-2100*zoom;applyTransform();return}
  let xs=[],ys=[];
- state.notes.forEach(n=>{xs.push(n.x,n.x+Math.min(340,Math.max(24,(n.text||'').length*8)));ys.push(n.y,n.y+40)});
+ state.notes.forEach(n=>{const el=notesLayer.querySelector('.note[data-id="'+n.id+'"]'),size=el?{w:el.offsetWidth,h:el.offsetHeight}:noteSize(n);xs.push(n.x,n.x+size.w);ys.push(n.y,n.y+size.h)});
  state.strokes.forEach(s=>s.points.forEach(p=>{xs.push(p.x);ys.push(p.y)}));
  state.edges.forEach(e=>(e.points||[]).forEach(p=>{xs.push(p.x);ys.push(p.y)}));
  const minX=Math.min(...xs)-120,maxX=Math.max(...xs)+120,minY=Math.min(...ys)-120,maxY=Math.max(...ys)+120;
@@ -327,14 +327,14 @@ function graphAnalysis(){
 }
 function renderBoardAnalysis(question=''){
  const a=graphAnalysis(),box=$('aiResults');if(!box)return;
- const review={draft:state.notes.filter(n=>(n.reviewStatus||'draft')==='draft').length,verify:state.notes.filter(n=>n.reviewStatus==='verify').length,confirmed:state.notes.filter(n=>n.reviewStatus==='confirmed').length};
+ const review={draft:state.notes.filter(n=>(n.reviewStatus||'draft')==='draft').length,verify:state.notes.filter(n=>n.reviewStatus==='verify').length,confirmed:state.notes.filter(n=>n.reviewStatus==='confirmed').length,sources:state.notes.filter(n=>n.sourceUrl).length};
  const q=question.trim().toLowerCase(),tokens=q.match(/[a-zа-яё0-9]{2,}/gi)||[],matches=q?state.notes.filter(n=>tokens.some(t=>(n.text||'').toLowerCase().includes(t))):[];
  let insight='';
  if(q){insight=matches.length?'<div class="ai-insight"><b>Найдено совпадений: '+matches.length+'</b>'+matches.slice(0,8).map(n=>'<button class="ai-match" data-ai-note="'+graphEscape(n.id)+'">'+graphEscape((n.text||'Без названия').slice(0,100))+'</button>').join('')+'</div>':'<div class="ai-insight">Точных совпадений по словам вопроса не найдено. Попробуй использовать имя, название или ключевое слово из заметок.</div>'}
  const top=a.hub&&a.hub.degree?'<div class="ai-insight"><b>Центральный объект</b><p>'+graphEscape(a.hub.note.text||'Без названия')+'</p><small>'+a.hub.degree+' прямых связей</small></div>':'<div class="ai-insight">Пока нет центрального объекта: соедини несколько заметок стрелками.</div>';
  const orphan=a.isolated.length?'<div class="ai-insight"><b>Изолированные заметки · '+a.isolated.length+'</b><p>'+a.isolated.slice(0,4).map(x=>graphEscape((x.note.text||'Без названия').slice(0,48))).join(' · ')+'</p><small>У этих объектов пока нет связей.</small></div>':'<div class="ai-insight"><b>Все объекты связаны</b><small>Изолированных заметок не найдено.</small></div>';
  const density=a.notes.length>1?Math.round((2*a.edges.length/(a.notes.length*(a.notes.length-1)))*100):0;
- box.innerHTML='<div class="ai-metrics"><div><strong>'+a.notes.length+'</strong><small>объектов</small></div><div><strong>'+a.edges.length+'</strong><small>связей</small></div><div><strong>'+a.groups+'</strong><small>групп</small></div></div><div class="ai-insight"><b>Статус проверки</b><p>'+review.confirmed+' подтверждено · '+review.verify+' требуют проверки · '+review.draft+' черновиков</p><small>Статусы выставляются вручную и не означают автоматическую проверку фактов.</small></div><div class="ai-insight"><b>Структура доски</b><p>'+ (a.notes.length?'Обнаружено '+a.groups+' отдельных групп объектов. Плотность прямых связей — '+density+'%.':'На доске пока нет заметок.')+'</p></div>'+top+orphan+(a.keywords.length?'<div class="ai-insight"><b>Частые ключевые слова</b><div class="ai-tags">'+a.keywords.map(x=>'<span>'+graphEscape(x[0])+' · '+x[1]+'</span>').join('')+'</div></div>':'')+insight;
+ box.innerHTML='<div class="ai-metrics"><div><strong>'+a.notes.length+'</strong><small>объектов</small></div><div><strong>'+a.edges.length+'</strong><small>связей</small></div><div><strong>'+a.groups+'</strong><small>групп</small></div></div><div class="ai-insight"><b>Статус проверки</b><p>'+review.confirmed+' подтверждено · '+review.verify+' требуют проверки · '+review.draft+' черновиков · '+review.sources+' ссылок на источники</p><small>Статусы выставляются вручную и не означают автоматическую проверку фактов.</small></div><div class="ai-insight"><b>Структура доски</b><p>'+ (a.notes.length?'Обнаружено '+a.groups+' отдельных групп объектов. Плотность прямых связей — '+density+'%.':'На доске пока нет заметок.')+'</p></div>'+top+orphan+(a.keywords.length?'<div class="ai-insight"><b>Частые ключевые слова</b><div class="ai-tags">'+a.keywords.map(x=>'<span>'+graphEscape(x[0])+' · '+x[1]+'</span>').join('')+'</div></div>':'')+insight;
 }
 function updateGraphViewBox(){
  const stage=$('graphStage');if(!stage||!graphSvg)return;
@@ -577,7 +577,7 @@ function cameraExport(){
  const ns=state.notes;
  if(!ns.length&&!state.strokes.length&&!state.edges.length){alert('Добавь надписи, связи или рисунки на доску.');return}
  const xs=[],ys=[];
- ns.forEach(n=>{const size=noteSize(n);xs.push(n.x,n.x+size.w);ys.push(n.y,n.y+size.h)});
+ ns.forEach(n=>{const size=noteSize(n);xs.push(n.x,n.x+size.w);ys.push(n.y,n.y+size.h+((n.tag||n.reviewStatus||n.sourceUrl)?28:0))});
  state.strokes.forEach(s=>(s.points||[]).forEach(p=>{xs.push(p.x);ys.push(p.y)}));
  state.edges.forEach(e=>(e.points||[]).forEach(p=>{xs.push(p.x);ys.push(p.y)}));
  if(!xs.length||!ys.length){alert('На доске пока нет элементов для снимка.');return}
@@ -609,7 +609,7 @@ function cameraExport(){
   const color=safe(e.color||'#83c58b'),width=(Number(e.width)||2.4)*scale;
   return '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/><path d="'+headD+'" fill="'+color+'"/>';
  }).join('');
- const textSvg=ns.map(n=>{const p=conv(n.x,n.y),lines=(n.text||'').split('\n');return '<text x="'+p.x+'" y="'+(p.y+18*scale)+'" fill="'+safe(n.color||fg)+'" font-family="Arial,sans-serif" font-size="'+((Number(n.fontSize)||16)*scale)+'">'+lines.map((line,i)=>'<tspan x="'+p.x+'" dy="'+(i?23*scale:0)+'">'+safe(line)+'</tspan>').join('')+'</text>'}).join('');
+ const textSvg=ns.map(n=>{const p=conv(n.x,n.y),lines=(n.text||'').split('\n'),body='<text x="'+p.x+'" y="'+(p.y+18*scale)+'" fill="'+safe(n.color||fg)+'" font-family="Arial,sans-serif" font-size="'+((Number(n.fontSize)||16)*scale)+'">'+lines.map((line,i)=>'<tspan x="'+p.x+'" dy="'+(i?23*scale:0)+'">'+safe(line)+'</tspan>').join('')+'</text>',host=n.sourceUrl?String(n.sourceUrl).replace(/^https?:\/\//,'').split('/')[0]:'',meta=[n.tag?'#'+n.tag:'',n.reviewStatus==='confirmed'?'ПОДТВЕРЖДЕНО':n.reviewStatus==='verify'?'ПРОВЕРИТЬ':n.reviewStatus==='draft'?'ЧЕРНОВИК':'',host?'↗ '+host:''].filter(Boolean).join(' · '),metaSvg=meta?'<text x="'+p.x+'" y="'+(p.y+(lines.length*23+18)*scale)+'" fill="#8fc99a" font-family="Arial,sans-serif" font-size="'+(10*scale)+'">'+safe(meta)+'</text>':'';return body+metaSvg}).join('');
  const drawSvg=state.strokes.map(st=>{const pts=st.points||[];if(pts.length<2)return '';const d=pts.map((p,i)=>{const q=conv(p.x,p.y);return (i?'L ':'M ')+q.x+' '+q.y}).join(' ');return '<path d="'+d+'" fill="none" stroke="'+safe(st.color||'#83c58b')+'" stroke-width="'+((Number(st.width)||3)*scale)+'" stroke-linecap="round" stroke-linejoin="round"/>'}).join('');
  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><defs><pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="'+grid+'"/></pattern></defs><rect width="100%" height="100%" fill="'+bg+'"/><rect width="100%" height="100%" fill="url(#g)"/>'+edgeSvg+drawSvg+textSvg+'</svg>';
  const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'}),url=URL.createObjectURL(blob),img=new Image();
