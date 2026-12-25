@@ -182,7 +182,7 @@ body.light .note-text{text-shadow:none}
   
   <button class="tool" data-mode="draw"><span>✎</span>Рисовать</button><button class="tool" data-mode="arrowdraw"><span>➤</span>Стрелка от руки</button><button class="tool" data-mode="erase"><span>⌫</span>Ластик</button>
  </div>
- <div class="edge-style-tools" aria-label="Стиль связи"><button class="tool active" id="edgeSquare" title="Прямоугольная связь">┐ Угловая</button><button class="tool" id="edgeLine" title="Прямая связь">／ Линия</button></div><div class="toolbar-spacer"></div>
+ <div class="edge-style-tools" aria-label="Стиль связи"><button class="tool" id="edgeSquare" title="Прямоугольная связь">┐ Угловая</button><button class="tool active" id="edgeLine" title="Прямая связь">／ Прямая</button><button class="tool" id="edgeWave" title="Волнистая связь">∿ Волна</button></div><div class="toolbar-spacer"></div>
  <input id="search" class="search" placeholder="⌕ Поиск по доске">
  <div class="zoom"><button id="zoomOut" aria-label="Уменьшить">−</button><output id="zoomValue">85%</output><button id="zoomIn" aria-label="Увеличить">＋</button><button id="commentsBtn" aria-label="Комментарии" title="Комментарии">▤</button><button id="fitBtn" aria-label="Показать всё">⛶</button></div>
 </div>
@@ -223,7 +223,7 @@ const $=id=>document.getElementById(id);
 const viewport=$('viewport'),world=$('world'),notesLayer=$('notes'),edgeLayer=$('edgeLayer'),strokeLayer=$('strokeLayer'),workspace=$('workspace'),graphSvg=$('graphSvg');
 const STORAGE='rampage-independent-board-v1';
 let state={title:'Новая доска',notes:[],edges:[],strokes:[]};
-let theme='dark',mode='select',selected=null,arrowFrom=null,selectedEdge=-1,edgeStyle='square',zoom=.85,tx=0,ty=0;
+let theme='dark',mode='select',selected=null,arrowFrom=null,selectedEdge=-1,edgeStyle='line',zoom=.85,tx=0,ty=0;
 let pan=null,drag=null,drawing=null,connecting=null,lastTap=null,lastDouble=0,editing=null,saveTimer=null,graphActive=false;
 function uid(){return 'n_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7)}
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -265,6 +265,11 @@ function noteSize(n){
  const lines=(n.text||'').split('\n'),longest=Math.max(1,...lines.map(x=>x.length));
  return {w:Math.min(330,Math.max(18,longest*8.5)),h:Math.max(26,lines.length*24)};
 }
+function wavePoints(a,b){
+ const dx=b.x-a.x,dy=b.y-a.y,len=Math.max(1,Math.hypot(dx,dy)),nx=-dy/len,ny=dx/len,cycles=Math.max(2,Math.min(7,Math.round(len/95))),amp=Math.min(13,Math.max(4,len*.035)),steps=cycles*12,pts=[];
+ for(let i=0;i<=steps;i++){const t=i/steps,off=Math.sin(t*Math.PI*2*cycles)*amp*Math.sin(Math.PI*t);pts.push({x:a.x+dx*t+nx*off,y:a.y+dy*t+ny*off})}
+ return pts;
+}
 function drawEdges(){
  const parts=[];
  state.edges.forEach((e,i)=>{
@@ -278,11 +283,10 @@ function drawEdges(){
   let x1,y1,x2,y2;
   if(Math.abs(dx)>=Math.abs(dy)){const f=dx>=0;x1=f?a.x+sa.w:a.x;x2=f?b.x:b.x+sb.w;y1=ay;y2=by}
   else{const f=dy>=0;y1=f?a.y+sa.h:a.y;y2=f?b.y:b.y+sb.h;x1=ax;x2=bx}
-  const style=e.style||'square';
-  if(style==='line')d='M '+x1+' '+y1+' L '+x2+' '+y2;
-  else if(Math.abs(dx)>=Math.abs(dy)){const mid=x1+(x2-x1)/2;d='M '+x1+' '+y1+' H '+mid+' V '+y2+' H '+x2}
-  else{const mid=y1+(y2-y1)/2;d='M '+x1+' '+y1+' V '+mid+' H '+x2+' V '+y2}
-  pts=style==='line'?[{x:x1,y:y1},{x:x2,y:y2}]:(Math.abs(dx)>=Math.abs(dy)?[{x:x1,y:y1},{x:x1+(x2-x1)/2,y:y1},{x:x1+(x2-x1)/2,y:y2},{x:x2,y:y2}]:[{x:x1,y:y1},{x:x1,y:y1+(y2-y1)/2},{x:x2,y:y1+(y2-y1)/2},{x:x2,y:y2}]);
+  const style=e.style||'line',start={x:x1,y:y1},end={x:x2,y:y2};
+  if(style==='wave'){pts=wavePoints(start,end);d=pts.map((q,j)=>(j?'L ':'M ')+q.x+' '+q.y).join(' ')}
+  else if(style==='square'){if(Math.abs(dx)>=Math.abs(dy)){const mid=x1+(x2-x1)/2;d='M '+x1+' '+y1+' H '+mid+' V '+y2+' H '+x2;pts=[start,{x:mid,y:y1},{x:mid,y:y2},end]}else{const mid=y1+(y2-y1)/2;d='M '+x1+' '+y1+' V '+mid+' H '+x2+' V '+y2;pts=[start,{x:x1,y:mid},{x:x2,y:mid},end]}}
+  else{d='M '+x1+' '+y1+' L '+x2+' '+y2;pts=[start,end]}
   }
   const color=e.color||'#83c58b',width=Number(e.width)||2.4,head=Number(e.headSize)||12,last=pts[pts.length-1],prev=pts[pts.length-2],ang=Math.atan2(last.y-prev.y,last.x-prev.x),bx=last.x-head*Math.cos(ang),by=last.y-head*Math.sin(ang),wing=head*.58,px=wing*Math.sin(ang),py=wing*Math.cos(ang),headD='M '+last.x+' '+last.y+' L '+(bx+px)+' '+(by-py)+' L '+(bx-px)+' '+(by+py)+' Z';
   parts.push('<path class="edge-hit" data-edge-index="'+i+'" d="'+d+'" fill="none" stroke="#ffffff" stroke-opacity="0.01" stroke-width="26" pointer-events="stroke" style="pointer-events:stroke;cursor:pointer"/><path class="edge'+(selectedEdge===i?' selected-edge':'')+'" data-edge-index="'+i+'" d="'+d+'" fill="none" pointer-events="stroke" style="stroke:'+color+';stroke-width:'+width+'px;pointer-events:stroke;cursor:pointer"/><path class="edge-head" data-edge-index="'+i+'" d="'+headD+'" fill="'+color+'" style="cursor:pointer;pointer-events:all"/>');
@@ -354,7 +358,7 @@ function render(){
 }
 function updateInspector(){
  const box=$('inspectorBody'),n=noteById(selected);
- if(!n){if(selectedEdge>=0&&state.edges[selectedEdge]){const edge=state.edges[selectedEdge];box.innerHTML='<section class="style-editor"><strong>СТРЕЛКА</strong><label>Тип <select id="edgeType"><option value="square">Угловая</option><option value="line">Прямая линия</option></select></label><label>Цвет <input id="edgeColor" type="color" value="'+(edge.color||'#83c58b')+'"></label><label>Толщина линии <input id="edgeWidth" type="range" min="1" max="10" step=".5" value="'+(edge.width||2.4)+'"><output id="edgeWidthValue">'+(edge.width||2.4)+' px</output></label><label>Размер наконечника <input id="edgeHeadSize" type="range" min="5" max="36" step="1" value="'+(edge.headSize||12)+'"><output id="edgeHeadSizeValue">'+(edge.headSize||12)+' px</output></label><button class="btn" id="deleteEdge">Удалить стрелку</button></section><div class="inspector-muted">Выбрана стрелка. Изменения применяются сразу.</div>';const type=$('edgeType');type.value=edge.style||'square';type.addEventListener('change',()=>{edge.style=type.value;render();$('inspector').classList.add('open');scheduleSave()});const colorControl=$('edgeColor'),widthControl=$('edgeWidth'),widthOutput=$('edgeWidthValue'),headControl=$('edgeHeadSize'),headOutput=$('edgeHeadSizeValue');const applyEdgeColor=()=>{edge.color=colorControl.value;drawEdges();scheduleSave()};const applyEdgeWidth=()=>{edge.width=Number(widthControl.value);widthOutput.textContent=edge.width+' px';drawEdges();scheduleSave()};const applyHeadSize=()=>{edge.headSize=Number(headControl.value);headOutput.textContent=edge.headSize+' px';drawEdges();scheduleSave()};colorControl.addEventListener('input',applyEdgeColor);colorControl.addEventListener('change',applyEdgeColor);widthControl.addEventListener('input',applyEdgeWidth);widthControl.addEventListener('change',applyEdgeWidth);headControl.addEventListener('input',applyHeadSize);headControl.addEventListener('change',applyHeadSize);$('deleteEdge').onclick=()=>{state.edges.splice(selectedEdge,1);selectedEdge=-1;render();$('inspector').classList.remove('open');scheduleSave()};return}box.innerHTML='<div class="inspector-muted">Выбери надпись или связь.</div>';return}
+ if(!n){if(selectedEdge>=0&&state.edges[selectedEdge]){const edge=state.edges[selectedEdge];box.innerHTML='<section class="style-editor"><strong>СТРЕЛКА</strong><label>Тип <select id="edgeType"><option value="line">Прямая</option><option value="square">Угловая</option><option value="wave">Волнистая</option></select></label><label>Цвет <input id="edgeColor" type="color" value="'+(edge.color||'#83c58b')+'"></label><label>Толщина линии <input id="edgeWidth" type="range" min="1" max="10" step=".5" value="'+(edge.width||2.4)+'"><output id="edgeWidthValue">'+(edge.width||2.4)+' px</output></label><label>Размер наконечника <input id="edgeHeadSize" type="range" min="5" max="36" step="1" value="'+(edge.headSize||12)+'"><output id="edgeHeadSizeValue">'+(edge.headSize||12)+' px</output></label><button class="btn" id="deleteEdge">Удалить стрелку</button></section><div class="inspector-muted">Выбрана стрелка. Изменения применяются сразу.</div>';const type=$('edgeType');type.value=edge.style||'square';type.addEventListener('change',()=>{edge.style=type.value;render();$('inspector').classList.add('open');scheduleSave()});const colorControl=$('edgeColor'),widthControl=$('edgeWidth'),widthOutput=$('edgeWidthValue'),headControl=$('edgeHeadSize'),headOutput=$('edgeHeadSizeValue');const applyEdgeColor=()=>{edge.color=colorControl.value;drawEdges();scheduleSave()};const applyEdgeWidth=()=>{edge.width=Number(widthControl.value);widthOutput.textContent=edge.width+' px';drawEdges();scheduleSave()};const applyHeadSize=()=>{edge.headSize=Number(headControl.value);headOutput.textContent=edge.headSize+' px';drawEdges();scheduleSave()};colorControl.addEventListener('input',applyEdgeColor);colorControl.addEventListener('change',applyEdgeColor);widthControl.addEventListener('input',applyEdgeWidth);widthControl.addEventListener('change',applyEdgeWidth);headControl.addEventListener('input',applyHeadSize);headControl.addEventListener('change',applyHeadSize);$('deleteEdge').onclick=()=>{state.edges.splice(selectedEdge,1);selectedEdge=-1;render();$('inspector').classList.remove('open');scheduleSave()};return}box.innerHTML='<div class="inspector-muted">Выбери надпись или связь.</div>';return}
  box.innerHTML='<section class="style-editor"><strong>НАДПИСЬ</strong><label>Цвет текста <input id="noteColor" type="color" value="'+(n.color||'#edf0e9')+'"></label><label>Размер <input id="noteSize" type="range" min="10" max="64" step="1" value="'+(n.fontSize||16)+'"><output id="noteSizeValue">'+(n.fontSize||16)+' px</output></label></section><div class="inspector-muted">Комментарии к выбранной надписи</div><div id="commentList" class="comment-list"></div><form id="commentForm" class="comment-form"><textarea id="commentInput" placeholder="Добавить комментарий…"></textarea><button class="btn primary" type="submit">Отправить</button></form><div class="panel-actions"><button class="btn" id="deleteNote">Удалить надпись</button><button class="btn" id="closePanel">Скрыть</button></div>';
  const list=$('commentList'),comments=n.comments||[];
  list.innerHTML=comments.length?comments.map(c=>'<div class="comment"><small>'+safe(c.date||'Комментарий')+'</small>'+safe(c.text)+'</div>').join(''):'<div class="inspector-muted">Комментариев пока нет.</div>';
@@ -413,8 +417,8 @@ function eraseAt(clientX,clientY){
  state.strokes.forEach((st,i)=>{(st.points||[]).forEach(q=>{const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bestD){bestD=d;best=i}})});
  if(best>=0){state.strokes.splice(best,1);scheduleSave();render()}
 }
-function startDrawing(e){
- const p=worldPoint(e.clientX,e.clientY);drawing={points:[p]};strokeLayer.insertAdjacentHTML('beforeend','');
+function startDrawing(e,origin){
+ const p=origin||worldPoint(e.clientX,e.clientY);drawing={points:[p]};strokeLayer.insertAdjacentHTML('beforeend','');
 }
 const activePointers=new Map();let pinch=null,pinchGesture=false;
 function zoomAt(clientX,clientY,factor){
@@ -441,7 +445,7 @@ viewport.addEventListener('pointerdown',e=>{
  const connector=e.target.closest('.note-connect-handle');if(connector&&noteEl){e.preventDefault();e.stopPropagation();const r=noteEl.getBoundingClientRect(),side=connector.dataset.side;const start={x:side==='left'?r.left:side==='right'?r.right:r.left+r.width/2,y:side==='top'?r.top:side==='bottom'?r.bottom:r.top+r.height/2};const p=worldPoint(start.x,start.y);connecting={from:noteEl.dataset.id,side};const preview=$('connectionPreview');preview.style.display='block';preview.setAttribute('d','M '+p.x+' '+p.y+' L '+worldPoint(e.clientX,e.clientY).x+' '+worldPoint(e.clientX,e.clientY).y);try{viewport.setPointerCapture(e.pointerId)}catch(_){}return}
  if(mode==='erase'){e.preventDefault();eraseAt(e.clientX,e.clientY);return}
  if(mode==='text'){e.preventDefault();const p=worldPoint(e.clientX,e.clientY);createNote(p.x,p.y);setMode('select');return}
- if(mode==='draw'||mode==='arrowdraw'){e.preventDefault();startDrawing(e);try{viewport.setPointerCapture(e.pointerId)}catch(_){}return}
+ if(mode==='draw'||mode==='arrowdraw'){e.preventDefault();if(mode==='arrowdraw'&&noteEl){const r=noteEl.getBoundingClientRect(),cx=Math.max(r.left,Math.min(e.clientX,r.right)),cy=Math.max(r.top,Math.min(e.clientY,r.bottom));const dl=Math.abs(cx-r.left),dr=Math.abs(r.right-cx),dt=Math.abs(cy-r.top),db=Math.abs(r.bottom-cy),m=Math.min(dl,dr,dt,db);const sx=m===dl?r.left:m===dr?r.right:cx,sy=m===dt?r.top:m===db?r.bottom:cy;startDrawing(e,worldPoint(sx,sy))}else startDrawing(e);try{viewport.setPointerCapture(e.pointerId)}catch(_){}return}
  if(noteEl){
   if(mode==='select'){
    if(e.target.closest('.note-text')&&noteEl.classList.contains('editing'))return;
@@ -500,8 +504,11 @@ document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.data
 document.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>applyTheme(b.dataset.theme));
 $('boardTitle').oninput=()=>{state.title=$('boardTitle').value;scheduleSave()};
 $('zoomIn').onclick=()=>{zoom=Math.min(4,zoom*1.15);applyTransform()};
-$('edgeSquare').onclick=()=>{edgeStyle='square';$('edgeSquare').classList.add('active');$('edgeLine').classList.remove('active');if(selectedEdge>=0&&state.edges[selectedEdge]){state.edges[selectedEdge].style='square';render();scheduleSave()}};
-$('edgeLine').onclick=()=>{edgeStyle='line';$('edgeLine').classList.add('active');$('edgeSquare').classList.remove('active');if(selectedEdge>=0&&state.edges[selectedEdge]){state.edges[selectedEdge].style='line';render();scheduleSave()}};
+
+$('edgeLine').onclick=()=>setEdgeStyle('line');
+$('edgeSquare').onclick=()=>setEdgeStyle('square');
+$('edgeWave').onclick=()=>setEdgeStyle('wave');
+function setEdgeStyle(style){edgeStyle=style;[['edgeLine','line'],['edgeSquare','square'],['edgeWave','wave']].forEach(([id,v])=>$(id).classList.toggle('active',v===style));if(selectedEdge>=0&&state.edges[selectedEdge]){state.edges[selectedEdge].style=style;render();scheduleSave()}}
 function setDeviceLayout(){document.body.classList.toggle('device-mobile',window.matchMedia('(max-width:760px)').matches);document.body.classList.toggle('device-desktop',!window.matchMedia('(max-width:760px)').matches)}
 setDeviceLayout();window.addEventListener('resize',setDeviceLayout);
 $('zoomOut').onclick=()=>{zoom=Math.max(.15,zoom/1.15);applyTransform()};
@@ -758,7 +765,7 @@ window.addEventListener('beforeunload',capture);
 })();
 </script>
 <style id="rampage-3d-network-and-ai">
-.graph-toggle{position:absolute;z-index:30;right:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;width:48px;min-height:74px;padding:10px 5px;border:1px solid #47745d;border-radius:14px;background:linear-gradient(160deg,#1d332a,#101b17);color:#a9edc1;box-shadow:0 8px 28px #0007;letter-spacing:.7px;font-size:9px;font-weight:800}
+.graph-toggle{position:absolute;z-index:30;right:16px;top:14px;transform:none;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:9px;width:auto;min-width:132px;min-height:46px;padding:10px 15px;border:1px solid #47745d;border-radius:13px;background:linear-gradient(160deg,#1d332a,#101b17);color:#a9edc1;box-shadow:0 8px 28px #0007;letter-spacing:.7px;font-size:11px;font-weight:850}
 .graph-toggle-icon{font-size:22px;line-height:1}.graph-toggle.active{background:linear-gradient(160deg,#315d4b,#172b24);border-color:#91e6b0;color:#e1ffea}
 .graph-view{display:none;position:absolute;inset:0;z-index:7;min-width:0;min-height:0;background:radial-gradient(ellipse at 48% 45%,#172b25 0%,#101713 58%,#0d110f 100%);color:#e5f5ea;grid-template-rows:66px minmax(0,1fr);overflow:hidden}
 .workspace.graph-active #viewport,.workspace.graph-active #inspector{display:none!important}
@@ -784,7 +791,7 @@ window.addEventListener('beforeunload',capture);
 .ai-tags{display:flex;flex-wrap:wrap;gap:5px}.ai-tags span{padding:4px 6px;border:1px solid #3b5a47;border-radius:6px;color:#a8d9b8;font-size:9px}
 .ai-query{display:grid;gap:7px;padding-top:10px;border-top:1px solid #ffffff16}.ai-query label{font-size:8px;letter-spacing:1px;color:#91b19c}.ai-query textarea{resize:vertical;min-height:65px;width:100%;border:1px solid #344a3b;border-radius:8px;padding:9px;background:#0e1712;color:#e3f2e7;font:inherit;font-size:11px;line-height:1.5;outline:none}.ai-query textarea:focus{border-color:#72bd8c}.ai-query .btn{width:100%;background:#7bc995;border-color:#7bc995;color:#0d2115}.ai-match{display:block;width:100%;margin-top:5px;text-align:left;padding:7px;border:1px solid #3a5946;border-radius:7px;background:#111e16;color:#bde7c8;font-size:10px}
 .ai-foot{font-size:8px;line-height:1.5;color:#647c6c;margin-top:12px}
-@media(max-width:900px){.graph-content{grid-template-columns:minmax(0,1fr) 270px}.graph-toggle{right:8px}}
+@media(max-width:900px){.graph-content{grid-template-columns:minmax(0,1fr) 270px}.graph-toggle{right:12px;top:12px}}
 @media(max-width:760px){
  .graph-view{grid-template-rows:56px minmax(0,1fr)}
  .graph-head{padding:7px 10px}.graph-head strong{font-size:11px}.graph-head small{font-size:8px}
@@ -795,6 +802,7 @@ window.addEventListener('beforeunload',capture);
  .ai-query{grid-template-columns:minmax(0,1fr) auto;align-items:end;padding-top:7px}.ai-query label{grid-column:1/-1}.ai-query textarea{min-height:42px;max-height:65px}.ai-query .btn{width:auto;min-width:100px;height:42px}
  .ai-foot{display:none}.graph-toggle{right:7px;top:auto;bottom:13px;transform:none;width:43px;min-height:58px;padding:7px 4px}
  .graph-legend{left:8px;bottom:8px}
+ .graph-toggle{right:10px;top:auto;bottom:12px;min-width:112px;min-height:44px;padding:8px 12px}
 }
 </style>
 </body>
