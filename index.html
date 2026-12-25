@@ -36,7 +36,7 @@ body.light{color-scheme:light;--bg:#f2f4ef;--panel:#fff;--panel2:#f7f9f5;--line:
 .viewport{position:relative;min-width:0;min-height:0;overflow:hidden;touch-action:none;background-color:var(--bg);background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:24px 24px;background-position:12px 12px;cursor:grab}
 .viewport.panning{cursor:grabbing}
 .world{position:absolute;left:0;top:0;width:5200px;height:4200px;transform-origin:0 0}
-#vectors{position:absolute;inset:0;width:5200px;height:4200px;overflow:visible;pointer-events:none}
+#vectors{position:absolute;inset:0;width:5200px;height:4200px;overflow:visible;pointer-events:auto} #edgeLayer{pointer-events:auto}
 #notes{position:absolute;inset:0}
 .note{position:absolute;width:max-content;max-width:330px;min-width:0;padding:3px 5px;border:1px solid transparent;border-radius:5px;color:var(--note);background:transparent;cursor:grab;user-select:none;touch-action:none}
 body.light .note{color:#202820}
@@ -269,7 +269,7 @@ function drawEdges(){
   if(style==='line')d='M '+x1+' '+y1+' L '+x2+' '+y2;
   else if(Math.abs(dx)>=Math.abs(dy)){const mid=x1+(x2-x1)/2;d='M '+x1+' '+y1+' H '+mid+' V '+y2+' H '+x2}
   else{const mid=y1+(y2-y1)/2;d='M '+x1+' '+y1+' V '+mid+' H '+x2+' V '+y2}
-  parts.push('<path class="edge'+(selectedEdge===i?' selected-edge':'')+'" data-edge-index="'+i+'" d="'+d+'" stroke="'+(e.color||'#83c58b')+'" stroke-width="'+(e.width||2.4)+'" marker-end="url(#arrowhead)" pointer-events="stroke"/>');
+  const color=e.color||'#83c58b';parts.push('<path class="edge-hit" data-edge-index="'+i+'" d="'+d+'" fill="none" stroke="transparent" stroke-width="20" pointer-events="stroke"/><path class="edge'+(selectedEdge===i?' selected-edge':'')+'" d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+(e.width||2.4)+'" marker-end="url(#arrowhead)" pointer-events="none"/>');
  });
  edgeLayer.innerHTML=parts.join('');
 }
