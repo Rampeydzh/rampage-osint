@@ -83,8 +83,23 @@ body.light .note-text{text-shadow:none}
 </style>
 </head>
 <body>
+<aside id="coopSidebar" class="coop-sidebar">
+ <div class="coop-brand"><span class="coop-mark">R//</span><b>RAMPAGE</b><small>WHITEBOARD</small></div>
+ <nav class="coop-nav">
+  <button class="coop-nav-item active" data-page="home">⌂ <span>Главная</span></button>
+  <button class="coop-nav-item" data-page="boards">▦ <span>Мои доски</span></button>
+  <button class="coop-nav-item" data-page="crm">♧ <span>CRM</span></button>
+  <button class="coop-nav-item" data-page="calendar">▦ <span>Календарь</span></button>
+  <button class="coop-nav-item" data-page="import">⇧ <span>Импорт</span></button>
+  <button class="coop-nav-item" data-page="learn">◎ <span>Обучение</span></button>
+ </nav>
+ <div class="coop-side-label">ИЗБРАННОЕ</div><div id="coopFavorites" class="coop-side-list"></div>
+ <div class="coop-side-label">ДОСКИ</div><div id="coopBoardList" class="coop-side-list"><button class="coop-board-link" id="coopCurrentBoard">▱ <span>Новая доска</span></button></div>
+ <div class="coop-side-bottom"><span class="coop-avatar">R</span><span><b>RAMPAGE</b><small>Локальный профиль</small></span></div>
+</aside>
+<div id="coopScrim" class="coop-scrim"></div>
 <div class="shell">
-<header class="topbar">
+<header class="topbar"><button id="coopMenuBtn" class="coop-menu-btn" aria-label="Открыть меню">☰</button>
  <div class="brand"><span class="brand-mark">R//</span><span>RAMPAGE BOARD</span></div>
  <input id="boardTitle" class="board-title" value="Новая доска" aria-label="Название доски">
  <div class="grow"></div>
@@ -107,7 +122,13 @@ body.light .note-text{text-shadow:none}
  <input id="search" class="search" placeholder="⌕ Поиск по доске">
  <div class="zoom"><button id="zoomOut" aria-label="Уменьшить">−</button><output id="zoomValue">85%</output><button id="zoomIn" aria-label="Увеличить">＋</button><button id="commentsBtn" aria-label="Комментарии" title="Комментарии">▤</button><button id="fitBtn" aria-label="Показать всё">⛶</button></div>
 </div>
-<div class="workspace">
+<section id="coopHome" class="coop-home">
+ <div class="coop-home-head"><div><div class="coop-eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</div><h1 id="coopGreeting">Готов копать?</h1><p>Собирай данные, связывай факты и создавай визуальные расследования.</p></div><button class="coop-create" id="coopCreateBoard">＋ Создать доску</button></div>
+ <div class="coop-widgets"><article class="coop-widget coop-activity"><div class="coop-widget-title">Активность по кейсам</div><div class="coop-empty">Пока нет активности.<br><small>Создай доску, чтобы начать работу.</small></div></article><article class="coop-widget coop-counter"><div class="coop-widget-title">Твой счётчик</div><strong id="coopBoardCount">1</strong><small>рабочая доска</small><div class="coop-mini-tabs">Карточки　 Связи　 Файлы</div></article></div>
+ <div class="coop-section-head"><h2>Недавние доски</h2><button id="coopAllBoards">Все доски →</button></div>
+ <div id="coopRecentBoards" class="coop-recent-grid"><button class="coop-recent-card" id="coopOpenRecent"><div class="coop-preview">⌁　⌁<br>　╲　╱<br>　　⌁</div><b id="coopRecentTitle">Новая доска</b><small>Открыть рабочее полотно →</small></button></div>
+ <div class="coop-home-foot">RAMPAGE // локальная версия</div>
+</section><div class="workspace">
  <main id="viewport" class="viewport" aria-label="Бесконечная доска">
   <div id="world" class="world">
    <svg id="vectors" viewBox="0 0 5200 4200" aria-hidden="true"><defs><marker id="arrowhead" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L0 6 L9 3 z" fill="#83c58b"/></marker></defs><g id="edgeLayer"></g><g id="strokeLayer"></g></svg>
@@ -481,5 +502,101 @@ window.addEventListener('resize',()=>{applyTransform()});
 .device-mobile .note-text{max-width:78vw}
 .device-mobile .style-editor input[type=range]{width:110px}
 @media(min-width:761px){.device-desktop .toolbar{justify-content:flex-start}.device-desktop .search{width:210px}.device-desktop .inspector{display:block}}
-</style></body>
+</style><style id="coop-interface-layer">
+:root{--coop-side:#111113;--coop-card:#1b1b1f;--coop-border:#29292f;--coop-blue:#7695ed}
+.coop-sidebar{position:fixed;z-index:60;left:0;top:0;bottom:0;width:205px;background:var(--coop-side);border-right:1px solid var(--coop-border);display:flex;flex-direction:column;color:#d8d8df;font-size:12px}
+.coop-brand{height:58px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--coop-border);letter-spacing:.3px}
+.coop-brand b{font-size:12px}.coop-brand small{font-size:8px;color:#777782;letter-spacing:1px;margin-left:-5px;margin-top:18px}
+.coop-mark{width:25px;height:25px;border-radius:7px;background:#20232d;color:#9bb1ff;display:grid;place-items:center;font-weight:800}
+.coop-nav{padding:12px 7px 8px;display:grid;gap:3px}
+.coop-nav-item,.coop-board-link{border:0;background:transparent;color:#9999a4;text-align:left;display:flex;align-items:center;gap:10px;border-radius:7px;padding:9px 10px;font-size:12px;width:100%}
+.coop-nav-item.active,.coop-nav-item:hover,.coop-board-link:hover{background:#252832;color:#e8ebf8}
+.coop-nav-item.active{color:#a9bcff}
+.coop-side-label{padding:12px 12px 5px;color:#62626c;font-size:9px;letter-spacing:1px}
+.coop-side-list{padding:0 7px;display:grid;gap:2px}
+.coop-board-link{font-size:11px;padding:8px 10px}.coop-board-link span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coop-side-bottom{margin-top:auto;border-top:1px solid var(--coop-border);padding:12px;display:flex;gap:9px;align-items:center}
+.coop-side-bottom b,.coop-side-bottom small{display:block}.coop-side-bottom b{font-size:10px}.coop-side-bottom small{color:#777782;font-size:9px;margin-top:2px}
+.coop-avatar{width:25px;height:25px;border-radius:50%;background:#267b61;color:#dffff3;display:grid;place-items:center}
+.shell{margin-left:205px;width:calc(100% - 205px)}
+.coop-menu-btn{display:none;border:0;background:transparent;color:var(--ink);font-size:18px;padding:5px}
+.coop-home{display:none;position:absolute;z-index:15;inset:0;background:#151518;padding:34px clamp(18px,3vw,46px);overflow:auto}
+.coop-home.visible{display:block}
+.coop-home-head{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:24px}
+.coop-eyebrow{font-size:9px;letter-spacing:1.7px;color:#858591;margin-bottom:8px}
+.coop-home h1{font-size:clamp(22px,2.3vw,32px);margin:0 0 7px;font-weight:650;letter-spacing:-.6px}
+.coop-home-head p{margin:0;color:#858590;font-size:12px}
+.coop-create{background:#7895e9;color:#fff;border:0;border-radius:8px;padding:11px 15px;font-weight:650;font-size:12px;white-space:nowrap}
+.coop-widgets{display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:14px;margin-bottom:30px}
+.coop-widget{min-height:180px;border:1px solid #2a2a30;background:#1b1b20;border-radius:12px;padding:16px}
+.coop-widget-title{font-size:11px;color:#8b8b96}
+.coop-empty{height:125px;display:grid;place-content:center;text-align:center;color:#74747e;font-size:12px;line-height:1.8}
+.coop-empty small{font-size:10px;color:#62626c}
+.coop-counter strong{display:block;font-size:38px;font-weight:500;margin-top:22px}
+.coop-counter>small{color:#777782;font-size:10px}
+.coop-mini-tabs{margin-top:15px;border-top:1px solid #303037;padding-top:9px;color:#8d8d98;font-size:10px}
+.coop-section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.coop-section-head h2{font-size:15px;margin:0}
+.coop-section-head button{border:0;background:transparent;color:#92929d;font-size:11px}
+.coop-recent-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.coop-recent-card{min-width:0;text-align:left;background:#1b1b20;border:1px solid #2a2a30;border-radius:11px;padding:10px;color:#e8e8ee}
+.coop-preview{height:112px;border-radius:7px;background:radial-gradient(#393943 1px,transparent 1px);background-size:13px 13px;display:grid;place-content:center;text-align:center;color:#81818c;font-size:18px;margin-bottom:10px}
+.coop-recent-card b,.coop-recent-card small{display:block}.coop-recent-card b{font-size:12px}.coop-recent-card small{font-size:10px;color:#81818c;margin-top:5px}
+.coop-home-foot{margin-top:38px;color:#55555f;font-size:9px}
+.coop-scrim{display:none}
+@media(max-width:760px){
+ .coop-sidebar{width:min(270px,82vw);transform:translateX(-105%);transition:transform .2s;box-shadow:18px 0 50px #0008}
+ body.coop-menu-open .coop-sidebar{transform:translateX(0)}
+ .coop-scrim{display:none;position:fixed;inset:0;background:#0008;z-index:55}
+ body.coop-menu-open .coop-scrim{display:block}
+ .shell{margin-left:0;width:100%}
+ .coop-menu-btn{display:block;flex:0 0 auto}
+ .coop-brand{height:55px}
+ .coop-home{padding:20px 14px;inset:0}
+ .coop-home-head{align-items:flex-start;flex-direction:column}
+ .coop-create{width:100%}
+ .coop-widgets{grid-template-columns:1fr;gap:9px}
+ .coop-widget{min-height:125px}
+ .coop-empty{height:75px}
+ .coop-counter strong{margin-top:12px}
+ .coop-mini-tabs{margin-top:8px}
+ .coop-recent-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .coop-recent-card{padding:7px}
+ .coop-preview{height:85px}
+}
+</style>
+<script id="coop-interface-script">
+(()=>{
+const home=document.getElementById('coopHome'),sidebar=document.getElementById('coopSidebar');
+const menu=document.getElementById('coopMenuBtn'),scrim=document.getElementById('coopScrim');
+const title=document.getElementById('boardTitle');
+const openHome=()=>{home.classList.add('visible');document.querySelectorAll('.coop-nav-item').forEach(b=>b.classList.remove('active'));document.querySelector('[data-page="home"]').classList.add('active');document.getElementById('coopRecentTitle').textContent=title.value||'Новая доска';document.getElementById('coopCurrentBoard').querySelector('span').textContent=title.value||'Новая доска';document.body.classList.remove('coop-menu-open')};
+const openBoard=()=>{home.classList.remove('visible');document.querySelectorAll('.coop-nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page==='boards'));document.body.classList.remove('coop-menu-open')};
+menu.addEventListener('click',()=>document.body.classList.toggle('coop-menu-open'));
+scrim.addEventListener('click',()=>document.body.classList.remove('coop-menu-open'));
+document.querySelectorAll('.coop-nav-item').forEach(b=>b.addEventListener('click',()=>{
+ const page=b.dataset.page;
+ if(page==='home'||page==='boards'){if(page==='home')openHome();else openBoard()}
+ else if(page==='import'){document.getElementById('fileInput').click();document.body.classList.remove('coop-menu-open')}
+ else {alert(page==='crm'?'CRM появится в следующем этапе.':page==='calendar'?'Календарь появится в следующем этапе.':'Раздел обучения готовится.');document.body.classList.remove('coop-menu-open')}
+}));
+document.getElementById('coopCurrentBoard').addEventListener('click',openBoard);
+document.getElementById('coopOpenRecent').addEventListener('click',openBoard);
+document.getElementById('coopAllBoards').addEventListener('click',openBoard);
+document.getElementById('coopCreateBoard').addEventListener('click',()=>{
+ if(!confirm('Создать новую пустую доску? Текущая доска останется сохранённой в этом браузере.'))return;
+ document.getElementById('notes').innerHTML='';
+ document.getElementById('edgeLayer').innerHTML='';
+ document.getElementById('strokeLayer').innerHTML='';
+ document.getElementById('emptyHint').style.display='block';
+ document.getElementById('stats').textContent='0 надписей · 0 связей';
+ document.getElementById('boardTitle').value='Новая доска';
+ document.getElementById('coopRecentTitle').textContent='Новая доска';
+ alert('Пока доступна одна активная локальная доска. Мультидоски добавлю следующим этапом.');
+ openBoard();
+});
+window.addEventListener('resize',()=>{if(innerWidth>760)document.body.classList.remove('coop-menu-open')});
+openHome();
+})();
+</script></body>
 </html>
