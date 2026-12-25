@@ -274,13 +274,14 @@ function zoomAt(clientX,clientY,factor){
  zoom=Math.max(.15,Math.min(4,zoom*factor));tx=mx-(mx-tx)*zoom/old;ty=my-(my-ty)*zoom/old;applyTransform();
 }
 viewport.addEventListener('pointerdown',e=>{
+ if(editing&&e.target.closest('.note-text'))return;
  if(e.pointerType==='touch'){
   activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   try{viewport.setPointerCapture(e.pointerId)}catch(_){}
   if(activePointers.size>=2){
    const pts=[...activePointers.values()],cx=(pts[0].x+pts[1].x)/2,cy=(pts[0].y+pts[1].y)/2;
    pinchGesture=true;
-   pinch={distance:Math.max(1,Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y)),zoom,cx,cy};
+   pinch={distance:Math.max(1,Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y)),zoom,cx,cy,tx,ty};
    pan=null;drag=null;drawing=null;lastTap=null;viewport.classList.remove('panning');e.preventDefault();return;
   }
  }
@@ -308,7 +309,7 @@ viewport.addEventListener('pointermove',e=>{
    const pts=[...activePointers.values()],cx=(pts[0].x+pts[1].x)/2,cy=(pts[0].y+pts[1].y)/2;
    const dist=Math.max(1,Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y));
    const rect=viewport.getBoundingClientRect(),newZoom=Math.max(.15,Math.min(4,pinch.zoom*dist/pinch.distance));
-   const anchorX=(pinch.cx-rect.left-tx)/zoom,anchorY=(pinch.cy-rect.top-ty)/zoom;
+   const anchorX=(pinch.cx-rect.left-pinch.tx)/pinch.zoom,anchorY=(pinch.cy-rect.top-pinch.ty)/pinch.zoom;
    zoom=newZoom;tx=cx-rect.left-anchorX*zoom;ty=cy-rect.top-anchorY*zoom;applyTransform();
   }
   return;
@@ -318,6 +319,7 @@ viewport.addEventListener('pointermove',e=>{
  if(drawing){const p=worldPoint(e.clientX,e.clientY),last=drawing.points[drawing.points.length-1];if(Math.hypot(p.x-last.x,p.y-last.y)>2)drawing.points.push(p);const d=drawing.points.map((q,i)=>(i?'L ':'M ')+q.x+' '+q.y).join(' ');strokeLayer.innerHTML='<path class="stroke" d="'+d+'"/>';return}
 });
 function finishPointer(e){
+ if(editing&&e.target.closest&&e.target.closest('.note-text'))return;
  if(e.pointerType==='touch'){
   activePointers.delete(e.pointerId);
   if(pinchGesture){
