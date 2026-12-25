@@ -37,7 +37,9 @@ body.light{color-scheme:light;--bg:#f2f4ef;--panel:#fff;--panel2:#f7f9f5;--line:
 .viewport.panning{cursor:grabbing}
 .world{position:absolute;left:0;top:0;width:5200px;height:4200px;transform-origin:0 0}
 #vectors{position:absolute;inset:0;width:5200px;height:4200px;overflow:visible;pointer-events:auto} #edgeLayer{pointer-events:auto}
-#notes{position:absolute;inset:0}
+#notes{position:absolute;inset:0;pointer-events:none}
+#notes .note{pointer-events:auto}
+#strokeLayer{pointer-events:none}
 .note{position:absolute;width:max-content;max-width:330px;min-width:0;padding:3px 5px;border:1px solid transparent;border-radius:5px;color:var(--note);background:transparent;cursor:grab;user-select:none;touch-action:none}
 body.light .note{color:#202820}
 .note.selected{border:1px dashed var(--accent-strong);background:color-mix(in srgb,var(--accent) 7%,transparent)}
