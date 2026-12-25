@@ -414,7 +414,7 @@ function finishPointer(e){
    return;
   }
  }
- if(connecting){const target=e.target.closest?.('.note'),from=connecting.from;connecting=null;$('connectionPreview').style.display='none';if(target&&target.dataset.id!==from&&!state.edges.some(x=>(x.from===from&&x.to===target.dataset.id)||(x.to===from&&x.from===target.dataset.id))){state.edges.push({from,to:target.dataset.id,style:edgeStyle});selectedEdge=state.edges.length-1;selected=null;render();scheduleSave()}return}
+ if(connecting){const hit=document.elementFromPoint(e.clientX,e.clientY),target=hit?.closest?.('.note'),from=connecting.from;connecting=null;$('connectionPreview').style.display='none';if(target&&target.dataset.id!==from&&!state.edges.some(x=>(x.from===from&&x.to===target.dataset.id)||(x.to===from&&x.from===target.dataset.id))){state.edges.push({from,to:target.dataset.id,style:edgeStyle});selectedEdge=state.edges.length-1;selected=null;render();scheduleSave()}return}
  if(drag){const moved=drag.moved;drag=null;if(moved)scheduleSave()}
  if(pan){pan=null;viewport.classList.remove('panning')}
  if(drawing){if(drawing.points.length>1){const d=drawing.points.map((q,i)=>(i?'L ':'M ')+q.x+' '+q.y).join(' ');state.strokes.push({d,points:drawing.points.slice(),color:theme==='light'?'#357d48':'#83c58b',width:3});scheduleSave()}drawing=null;render()}
