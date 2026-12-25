@@ -269,7 +269,7 @@ function drawEdges(){
   if(style==='line')d='M '+x1+' '+y1+' L '+x2+' '+y2;
   else if(Math.abs(dx)>=Math.abs(dy)){const mid=x1+(x2-x1)/2;d='M '+x1+' '+y1+' H '+mid+' V '+y2+' H '+x2}
   else{const mid=y1+(y2-y1)/2;d='M '+x1+' '+y1+' V '+mid+' H '+x2+' V '+y2}
-  const color=e.color||'#83c58b';parts.push('<path class="edge-hit" data-edge-index="'+i+'" d="'+d+'" fill="none" stroke="transparent" stroke-width="20" pointer-events="stroke"/><path class="edge'+(selectedEdge===i?' selected-edge':'')+'" d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+(e.width||2.4)+'" marker-end="url(#arrowhead)" pointer-events="none"/>');
+  const color=e.color||'#83c58b';parts.push('<path class="edge-hit" data-edge-index="'+i+'" d="'+d+'" fill="none" stroke="#ffffff" stroke-opacity="0.01" stroke-width="26" pointer-events="stroke" style="pointer-events:stroke;cursor:pointer"/><path class="edge'+(selectedEdge===i?' selected-edge':'')+'" data-edge-index="'+i+'" d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+(e.width||2.4)+'" marker-end="url(#arrowhead)" pointer-events="stroke" style="pointer-events:stroke;cursor:pointer"/>');
  });
  edgeLayer.innerHTML=parts.join('');
 }
@@ -302,7 +302,7 @@ function updateInspector(){
  });
  $('deleteNote').onclick=()=>deleteSelected();$('closePanel').onclick=()=>$('inspector').classList.remove('open');
 }
-edgeLayer.addEventListener('click',e=>{const path=e.target.closest('[data-edge-index]');if(!path)return;selected=null;selectedEdge=Number(path.dataset.edgeIndex);render();$('inspector').classList.add('open')});
+edgeLayer.addEventListener('click',e=>{const path=e.target.closest('.edge-hit, .edge[data-edge-index]');if(!path)return;selected=null;selectedEdge=Number(path.dataset.edgeIndex);render();$('inspector').classList.add('open')});
 function selectNote(id){
  selected=id;selectedEdge=-1;render();
  const phone=window.matchMedia('(max-width:900px)').matches;
@@ -371,7 +371,7 @@ viewport.addEventListener('pointerdown',e=>{
  }
  if(pinchGesture)return;
  if(editing&&e.target.closest('.note-text'))return;
- const edgeHit=e.target.closest('.edge-hit');
+ const edgeHit=e.target.closest('.edge-hit, .edge[data-edge-index]');
  if(edgeHit){e.preventDefault();e.stopPropagation();selected=null;selectedEdge=Number(edgeHit.dataset.edgeIndex);render();$('inspector').classList.add('open');return}
  const noteEl=e.target.closest('.note');
  const connector=e.target.closest('.note-connect-handle');if(connector&&noteEl){e.preventDefault();e.stopPropagation();const r=noteEl.getBoundingClientRect(),side=connector.dataset.side;const start={x:side==='left'?r.left:side==='right'?r.right:r.left+r.width/2,y:side==='top'?r.top:side==='bottom'?r.bottom:r.top+r.height/2};const p=worldPoint(start.x,start.y);connecting={from:noteEl.dataset.id,side};const preview=$('connectionPreview');preview.style.display='block';preview.setAttribute('d','M '+p.x+' '+p.y+' L '+worldPoint(e.clientX,e.clientY).x+' '+worldPoint(e.clientX,e.clientY).y);try{viewport.setPointerCapture(e.pointerId)}catch(_){}return}
