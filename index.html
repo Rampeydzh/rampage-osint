@@ -211,7 +211,7 @@ function updateInspector(){
  box.innerHTML='<section class="style-editor"><strong>НАДПИСЬ</strong><label>Цвет текста <input id="noteColor" type="color" value="'+(n.color||'#edf0e9')+'"></label><label>Размер <input id="noteSize" type="range" min="10" max="64" step="1" value="'+(n.fontSize||16)+'"><output id="noteSizeValue">'+(n.fontSize||16)+' px</output></label></section><div class="inspector-muted">Комментарии к выбранной надписи</div><div id="commentList" class="comment-list"></div><form id="commentForm" class="comment-form"><textarea id="commentInput" placeholder="Добавить комментарий…"></textarea><button class="btn primary" type="submit">Отправить</button></form><div class="panel-actions"><button class="btn" id="deleteNote">Удалить надпись</button><button class="btn" id="closePanel">Скрыть</button></div>';
  const list=$('commentList'),comments=n.comments||[];
  list.innerHTML=comments.length?comments.map(c=>'<div class="comment"><small>'+safe(c.date||'Комментарий')+'</small>'+safe(c.text)+'</div>').join(''):'<div class="inspector-muted">Комментариев пока нет.</div>';
- $('noteColor').oninput=e=>{n.color=e.target.value;render();$('inspector').classList.add('open');scheduleSave()};
+ $('noteColor').oninput=e=>{n.color=e.target.value;const el=notesLayer.querySelector('.note[data-id="'+n.id+'"]');if(el)el.style.color=n.color;drawEdges();scheduleSave()};
  $('noteSize').oninput=e=>{n.fontSize=Number(e.target.value);$('noteSizeValue').textContent=n.fontSize+' px';const el=notesLayer.querySelector('.note[data-id="'+n.id+'"] .note-text');if(el)el.style.fontSize=n.fontSize+'px';drawEdges();scheduleSave()};
  $('commentForm').addEventListener('submit',e=>{
   e.preventDefault();const value=$('commentInput').value.trim();if(!value)return;
