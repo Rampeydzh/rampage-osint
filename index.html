@@ -204,7 +204,7 @@ body.light .note-text{text-shadow:none}
  <section id="graphView" class="graph-view" aria-label="Карта связей">
   <header class="graph-head"><div><div class="graph-kicker">RAMPAGE / INTELLIGENCE MAP</div><strong>3D-КАРТА СВЯЗЕЙ</strong><small id="graphSubline">Узлы и отношения на основе текущей доски</small></div><button class="btn" id="graphRefresh">↻ Обновить</button></header>
   <div class="graph-content">
-   <div class="graph-stage" id="graphStage"><svg id="graphSvg" role="img" aria-label="Граф связанных заметок"></svg><div id="graphEmpty" class="graph-empty" hidden>Добавь надписи и соедини их — здесь появится карта связей.</div><div class="graph-legend"><i></i> Объект <span>—</span> Связь</div></div>
+   <div class="graph-stage" id="graphStage"><svg id="graphSvg" role="img" aria-label="Граф связанных заметок"></svg><div id="graphEmpty" class="graph-empty" hidden>Добавь надписи и соедини их — здесь появится карта связей.</div><div class="graph-zoom" aria-label="Масштаб карты"><button id="graphZoomOut" title="Отдалить">−</button><output id="graphZoomValue">100%</output><button id="graphZoomIn" title="Приблизить">+</button><button id="graphZoomReset" title="Сбросить масштаб">⟲</button></div><div class="graph-legend"><i></i> Объект <span>—</span> Связь</div><div class="graph-hint">Колесо мыши — масштаб · перетаскивание — перемещение</div></div>
    <aside class="ai-panel"><div class="ai-head"><span class="ai-orb">✳</span><div><b>ИИ-АНАЛИТИК</b><small>Структурный анализ доски</small></div><span class="ai-live">LOCAL</span></div><div id="aiResults" class="ai-results"></div><div class="ai-query"><label for="aiQuestion">ВОПРОС ПО ДОСКЕ</label><textarea id="aiQuestion" rows="3" placeholder="Например: какие объекты связаны с этим именем?"></textarea><button class="btn primary" id="aiAsk">Проанализировать</button></div><div class="ai-foot">Локальный анализ текста и связей. Данные не удаляются и не изменяются.</div></aside>
   </div>
  </section>
@@ -225,6 +225,7 @@ const STORAGE='rampage-independent-board-v1';
 let state={title:'Новая доска',notes:[],edges:[],strokes:[]};
 let theme='dark',mode='select',selected=null,arrowFrom=null,selectedEdge=-1,edgeStyle='line',zoom=.85,tx=0,ty=0;
 let pan=null,drag=null,drawing=null,connecting=null,lastTap=null,lastDouble=0,editing=null,saveTimer=null,graphActive=false;
+let graphCam={scale:1,x:0,y:0},graphBase={w:900,h:600},graphPan=null;
 function uid(){return 'n_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7)}
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function noteById(id){return state.notes.find(n=>n.id===id)}
@@ -326,15 +327,39 @@ function renderBoardAnalysis(question=''){
  const density=a.notes.length>1?Math.round((2*a.edges.length/(a.notes.length*(a.notes.length-1)))*100):0;
  box.innerHTML='<div class="ai-metrics"><div><strong>'+a.notes.length+'</strong><small>объектов</small></div><div><strong>'+a.edges.length+'</strong><small>связей</small></div><div><strong>'+a.groups+'</strong><small>групп</small></div></div><div class="ai-insight"><b>Структура доски</b><p>'+ (a.notes.length?'Обнаружено '+a.groups+' отдельных групп объектов. Плотность прямых связей — '+density+'%.':'На доске пока нет заметок.')+'</p></div>'+top+orphan+(a.keywords.length?'<div class="ai-insight"><b>Частые ключевые слова</b><div class="ai-tags">'+a.keywords.map(x=>'<span>'+graphEscape(x[0])+' · '+x[1]+'</span>').join('')+'</div></div>':'')+insight;
 }
+function updateGraphViewBox(){
+ const stage=$('graphStage');if(!stage||!graphSvg)return;
+ const w=graphBase.w,h=graphBase.h,sw=w/graphCam.scale,sh=h/graphCam.scale;
+ const x=Math.max(-w*.45,Math.min(w-sw+w*.45,graphCam.x)),y=Math.max(-h*.45,Math.min(h-sh+h*.45,graphCam.y));
+ graphCam.x=x;graphCam.y=y;graphSvg.setAttribute('viewBox',x+' '+y+' '+sw+' '+sh);
+ const out=$('graphZoomValue');if(out)out.textContent=Math.round(graphCam.scale*100)+'%';
+}
+function setGraphZoom(scale,clientX,clientY){
+ const old=graphCam.scale,next=Math.max(.25,Math.min(3.5,scale));if(next===old)return;
+ const stage=$('graphStage'),r=stage.getBoundingClientRect(),px=clientX==null?.5:r.width?((clientX-r.left)/r.width):.5,py=clientY==null?.5:r.height?((clientY-r.top)/r.height):.5;
+ const worldX=graphCam.x+px*graphBase.w/old,worldY=graphCam.y+py*graphBase.h/old;
+ graphCam.scale=next;graphCam.x=worldX-px*graphBase.w/next;graphCam.y=worldY-py*graphBase.h/next;updateGraphViewBox();
+}
+function initGraphZoom(){
+ const stage=$('graphStage');if(!stage||stage.dataset.zoomReady)return;stage.dataset.zoomReady='1';
+ $('graphZoomOut').onclick=()=>setGraphZoom(graphCam.scale/1.2);
+ $('graphZoomIn').onclick=()=>setGraphZoom(graphCam.scale*1.2);
+ $('graphZoomReset').onclick=()=>{graphCam={scale:1,x:0,y:0};updateGraphViewBox()};
+ stage.addEventListener('wheel',e=>{e.preventDefault();setGraphZoom(graphCam.scale*(e.deltaY>0?.88:1.14),e.clientX,e.clientY)},{passive:false});
+ stage.addEventListener('pointerdown',e=>{if(e.target.closest('.graph-zoom')||e.target.closest('.graph-node'))return;graphPan={id:e.pointerId,x:e.clientX,y:e.clientY,cx:graphCam.x,cy:graphCam.y};stage.setPointerCapture(e.pointerId);stage.classList.add('panning')});
+ stage.addEventListener('pointermove',e=>{if(!graphPan||graphPan.id!==e.pointerId)return;const r=stage.getBoundingClientRect();graphCam.x=graphPan.cx-e.clientX+graphPan.x;graphCam.y=graphPan.cy-(e.clientY-graphPan.y)*graphBase.h/r.height;updateGraphViewBox()});
+ const stop=e=>{if(graphPan&&graphPan.id===e.pointerId){graphPan=null;stage.classList.remove('panning')}};
+ stage.addEventListener('pointerup',stop);stage.addEventListener('pointercancel',stop);
+}
 function renderGraph(){
- const svg=graphSvg;if(!svg)return;const g=graphLayout(),{list,pos,w,h,links}=g;
+ const svg=graphSvg;if(!svg)return;initGraphZoom();const g=graphLayout(),{list,pos,w,h,links}=g;graphBase={w,h};
  $('graphEmpty').hidden=!!list.length;$('graphSubline').textContent=list.length+' объектов · '+links.length+' связей';
- if(!list.length){svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.innerHTML='<defs><radialGradient id="bgGlow"><stop stop-color="#254d40" stop-opacity=".3"/><stop offset="1" stop-color="#101713" stop-opacity="0"/></radialGradient></defs><circle cx="'+w/2+'" cy="'+h/2+'" r="'+Math.min(w,h)*.45+'" fill="url(#bgGlow)"/>';return}
+ if(!list.length){svg.innerHTML='<defs><radialGradient id="bgGlow"><stop stop-color="#254d40" stop-opacity=".3"/><stop offset="1" stop-color="#101713" stop-opacity="0"/></radialGradient></defs><circle cx="'+w/2+'" cy="'+h/2+'" r="'+Math.min(w,h)*.45+'" fill="url(#bgGlow)"/>';return}
  const maxDegree=Math.max(1,...list.map(n=>links.filter(e=>e.from===n.id||e.to===n.id).length));
  const defs='<defs><radialGradient id="sphereA" cx="32%" cy="25%" r="75%"><stop stop-color="#d7ffe1"/><stop offset=".18" stop-color="#79e0a4"/><stop offset=".58" stop-color="#218d70"/><stop offset="1" stop-color="#103d3b"/></radialGradient><radialGradient id="sphereB" cx="30%" cy="25%" r="78%"><stop stop-color="#dceaff"/><stop offset=".2" stop-color="#86b8f6"/><stop offset=".62" stop-color="#456dc0"/><stop offset="1" stop-color="#202d5b"/></radialGradient><linearGradient id="linkGrad"><stop stop-color="#5bdbad" stop-opacity=".1"/><stop offset=".5" stop-color="#8bdcbd" stop-opacity=".8"/><stop offset="1" stop-color="#8ab7ff" stop-opacity=".18"/></linearGradient><filter id="sphereGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
  const lines=links.map((e,i)=>{const a=pos.get(e.from),b=pos.get(e.to),mx=(a.x+b.x)/2,my=(a.y+b.y)/2-18;return '<g class="graph-link"><path d="M '+a.x+' '+a.y+' Q '+mx+' '+my+' '+b.x+' '+b.y+'" fill="none" stroke="url(#linkGrad)" stroke-width="2" opacity=".72"/><path d="M '+a.x+' '+a.y+' Q '+mx+' '+my+' '+b.x+' '+b.y+'" fill="none" stroke="#8de2bd" stroke-width="9" opacity=".035"/></g>'}).join('');
  const nodes=list.map((n,i)=>{const p=pos.get(n.id),degree=links.filter(e=>e.from===n.id||e.to===n.id).length,r=17+Math.min(13,degree*2),fill=i%4===0?'sphereB':'sphereA',label=(n.text||'Без названия').replace(/\s+/g,' ').slice(0,23);return '<g class="graph-node" data-note-id="'+graphEscape(n.id)+'" transform="translate('+p.x+' '+p.y+')" style="--float-delay:-'+(i*.43%4)+'s"><circle r="'+(r+13)+'" fill="#58cda0" opacity=".045" filter="url(#sphereGlow)"/><circle r="'+r+'" fill="url(#'+fill+')" stroke="#b7f7d2" stroke-opacity=".62" stroke-width="1.2"/><ellipse cx="'+(-r*.25)+'" cy="'+(-r*.48)+'" rx="'+(r*.32)+'" ry="'+(r*.15)+'" fill="#fff" opacity=".42" transform="rotate(-28)"/><circle cx="'+(r*.28)+'" cy="'+(r*.35)+'" r="'+(r*.55)+'" fill="#071b19" opacity=".12"/><text y="'+(r+20)+'" text-anchor="middle">'+graphEscape(label)+'</text><title>'+graphEscape(n.text||'Без названия')+'</title></g>'}).join('');
- svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.innerHTML=defs+'<g class="graph-links">'+lines+'</g><g class="graph-nodes">'+nodes+'</g>';
+ svg.innerHTML=defs+'<g class="graph-links">'+lines+'</g><g class="graph-nodes">'+nodes+'</g>';updateGraphViewBox();
 }
 function toggleGraph(force){
  graphActive=typeof force==='boolean'?force:!graphActive;workspace.classList.toggle('graph-active',graphActive);
@@ -774,7 +799,7 @@ window.addEventListener('beforeunload',capture);
 .graph-head strong,.graph-head small{display:block}.graph-head strong{font-size:13px;letter-spacing:1.4px}.graph-head small{font-size:10px;color:#82998b;margin-top:3px}.graph-kicker{font-size:8px;color:#6fba91;letter-spacing:2px;margin-bottom:3px}
 .graph-head .btn{background:#1d3027;border-color:#385544;color:#b8eac8}
 .graph-content{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:0;min-width:0}
-.graph-stage{position:relative;min-width:0;min-height:0;overflow:hidden;background-image:radial-gradient(#a2d9b51a .8px,transparent .8px);background-size:24px 24px}
+.graph-stage{position:relative;min-width:0;min-height:0;overflow:hidden;touch-action:none;cursor:grab;background-image:radial-gradient(#a2d9b51a .8px,transparent .8px);background-size:24px 24px}.graph-stage.panning{cursor:grabbing}.graph-zoom{position:absolute;right:14px;bottom:48px;z-index:4;display:flex;align-items:center;gap:5px;padding:6px;border:1px solid #ffffff20;border-radius:11px;background:#0c1712eF;box-shadow:0 6px 22px #0006}.graph-zoom button{width:30px;height:30px;border:1px solid #ffffff20;border-radius:7px;background:#1b3026;color:#c5f2d3;font-size:18px;cursor:pointer}.graph-zoom output{min-width:43px;text-align:center;color:#b6d8c2;font-size:10px;font-variant-numeric:tabular-nums}.graph-hint{position:absolute;right:14px;bottom:14px;color:#789183;font-size:9px;pointer-events:none}
 .graph-stage:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,#28664a22,transparent 65%)}
 #graphSvg{width:100%;height:100%;display:block;overflow:visible}
 .graph-node{cursor:pointer;animation:nodeFloat 7s ease-in-out infinite;animation-delay:var(--float-delay);transform-box:fill-box;transform-origin:center}
@@ -791,7 +816,7 @@ window.addEventListener('beforeunload',capture);
 .ai-tags{display:flex;flex-wrap:wrap;gap:5px}.ai-tags span{padding:4px 6px;border:1px solid #3b5a47;border-radius:6px;color:#a8d9b8;font-size:9px}
 .ai-query{display:grid;gap:7px;padding-top:10px;border-top:1px solid #ffffff16}.ai-query label{font-size:8px;letter-spacing:1px;color:#91b19c}.ai-query textarea{resize:vertical;min-height:65px;width:100%;border:1px solid #344a3b;border-radius:8px;padding:9px;background:#0e1712;color:#e3f2e7;font:inherit;font-size:11px;line-height:1.5;outline:none}.ai-query textarea:focus{border-color:#72bd8c}.ai-query .btn{width:100%;background:#7bc995;border-color:#7bc995;color:#0d2115}.ai-match{display:block;width:100%;margin-top:5px;text-align:left;padding:7px;border:1px solid #3a5946;border-radius:7px;background:#111e16;color:#bde7c8;font-size:10px}
 .ai-foot{font-size:8px;line-height:1.5;color:#647c6c;margin-top:12px}
-@media(max-width:900px){.graph-content{grid-template-columns:minmax(0,1fr) 270px}.graph-toggle{right:12px;top:12px}}
+@media(max-width:900px){.graph-content{grid-template-columns:minmax(0,1fr) 270px}.graph-toggle{right:12px;top:12px}.graph-zoom{right:8px;bottom:42px}.graph-hint{left:8px;right:auto;bottom:10px;font-size:8px}}
 @media(max-width:760px){
  .graph-view{grid-template-rows:56px minmax(0,1fr)}
  .graph-head{padding:7px 10px}.graph-head strong{font-size:11px}.graph-head small{font-size:8px}
