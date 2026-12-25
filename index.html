@@ -109,6 +109,40 @@ body.light .note-text{text-shadow:none}
 .coop-mobile-navhint{display:none}
 @media(max-width:760px){.coop-home{padding:18px 13px}.coop-page-head{align-items:flex-start;flex-direction:column}.coop-page-actions{width:100%}.coop-page-actions button{flex:1}.coop-board-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.coop-board-thumb{height:88px}.coop-data-table{font-size:11px}.coop-data-table th,.coop-data-table td{padding:9px 5px}}
 </style>
+
+<style id="rampage-layout-correction-2026">
+/* Dashboard must live inside the app shell, not underneath the fixed sidebar. */
+.shell{position:relative;min-width:0}
+.coop-home{position:absolute;left:0;right:0;top:58px;bottom:0;inset:58px 0 0 0;z-index:15;padding:28px clamp(18px,3vw,42px);overflow:auto;background:#141418}
+.shell:has(.coop-home.visible){grid-template-rows:58px minmax(0,1fr)}
+.shell:has(.coop-home.visible)>.toolbar{display:none}
+.coop-home.visible{display:block}
+.coop-page-head{padding-top:3px;margin-bottom:24px}
+.coop-page-head h1{font-size:clamp(25px,2.5vw,34px);line-height:1.2}
+.coop-home-head{margin-bottom:22px}
+.coop-home h1{font-size:clamp(25px,2.5vw,34px);line-height:1.2}
+.coop-widgets{grid-template-columns:minmax(0,1.65fr) minmax(220px,.85fr);gap:12px;margin-bottom:25px}
+.coop-widget{min-height:155px}
+.coop-empty{height:100px}
+.coop-board-grid{grid-template-columns:repeat(auto-fill,minmax(205px,1fr));align-items:start}
+.coop-board-card{min-height:185px;transition:border-color .15s,transform .15s}
+.coop-board-card:hover{transform:translateY(-2px)}
+.coop-board-thumb{height:112px}
+.coop-board-meta{padding-top:8px;border-top:1px solid #2b2b33}
+.coop-home-foot{padding-bottom:20px}
+@media(max-width:760px){
+ .shell:has(.coop-home.visible){grid-template-rows:54px minmax(0,1fr)}
+ .coop-home{top:54px;inset:54px 0 0 0;padding:18px 13px}
+ .coop-widgets{grid-template-columns:minmax(0,1fr) minmax(105px,.65fr);gap:8px}
+ .coop-widget{min-height:130px;padding:11px}
+ .coop-empty{height:75px;font-size:10px}
+ .coop-board-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .coop-board-card{min-height:150px;padding:7px}
+ .coop-board-thumb{height:82px}
+ .coop-page-head{gap:10px;margin-bottom:16px}
+ .coop-page-head h1,.coop-home h1{font-size:24px}
+}
+</style>
 </head>
 <body>
 <aside id="coopSidebar" class="coop-sidebar">
