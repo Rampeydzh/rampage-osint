@@ -269,7 +269,7 @@ function drawEdges(){
   if(style==='line')d='M '+x1+' '+y1+' L '+x2+' '+y2;
   else if(Math.abs(dx)>=Math.abs(dy)){const mid=x1+(x2-x1)/2;d='M '+x1+' '+y1+' H '+mid+' V '+y2+' H '+x2}
   else{const mid=y1+(y2-y1)/2;d='M '+x1+' '+y1+' V '+mid+' H '+x2+' V '+y2}
-  parts.push('<path class="edge'+(selectedEdge===i?' selected-edge':'')+'" data-edge-index="'+i+'" d="'+d+'" marker-end="url(#arrowhead)" pointer-events="stroke"/>');
+  parts.push('<path class="edge'+(selectedEdge===i?' selected-edge':'')+'" data-edge-index="'+i+'" d="'+d+'" stroke="'+(e.color||'#83c58b')+'" stroke-width="'+(e.width||2.4)+'" marker-end="url(#arrowhead)" pointer-events="stroke"/>');
  });
  edgeLayer.innerHTML=parts.join('');
 }
@@ -280,7 +280,7 @@ function render(){
   el.style.left=n.x+'px';el.style.top=n.y+'px';
   if(n.color)el.style.color=n.color;
   const text=document.createElement('div');text.className='note-text';text.textContent=n.text||'';if(n.fontSize)text.style.fontSize=n.fontSize+'px';
-  el.appendChild(text);const handle=document.createElement('span');handle.className='note-connect-handle';handle.title='Потяни к другой надписи, чтобы создать связь';handle.setAttribute('aria-label','Создать связь перетаскиванием');el.appendChild(handle);notesLayer.appendChild(el);
+  el.appendChild(text);['top','right','bottom','left'].forEach(side=>{const handle=document.createElement('span');handle.className='note-connect-handle '+side;handle.dataset.side=side;handle.title='Потяни к другой надписи';handle.setAttribute('aria-label','Создать связь перетаскиванием');el.appendChild(handle)});notesLayer.appendChild(el);
  });
  drawEdges();
  strokeLayer.innerHTML=state.strokes.map((st,i)=>'<path class="stroke" data-stroke-index="'+i+'" d="'+st.d+'" stroke="'+(st.color||'#83c58b')+'" stroke-width="'+(st.width||3)+'"/>').join('');
@@ -290,7 +290,7 @@ function render(){
 }
 function updateInspector(){
  const box=$('inspectorBody'),n=noteById(selected);
- if(!n){if(selectedEdge>=0&&state.edges[selectedEdge]){const edge=state.edges[selectedEdge];box.innerHTML='<section class="style-editor"><strong>СВЯЗЬ</strong><label>Тип <select id="edgeType"><option value="square">Угловая</option><option value="line">Прямая линия</option></select></label><button class="btn" id="deleteEdge">Удалить связь</button></section><div class="inspector-muted">Выбрана связь между двумя надписями.</div>';const type=$('edgeType');type.value=edge.style||'square';type.onchange=()=>{edge.style=type.value;render();$('inspector').classList.add('open');scheduleSave()};$('deleteEdge').onclick=()=>{state.edges.splice(selectedEdge,1);selectedEdge=-1;render();$('inspector').classList.remove('open');scheduleSave()};return}box.innerHTML='<div class="inspector-muted">Выбери надпись или связь.</div>';return}
+ if(!n){if(selectedEdge>=0&&state.edges[selectedEdge]){const edge=state.edges[selectedEdge];box.innerHTML='<section class="style-editor"><strong>СТРЕЛКА</strong><label>Тип <select id="edgeType"><option value="square">Угловая</option><option value="line">Прямая линия</option></select></label><label>Цвет <input id="edgeColor" type="color" value="'+(edge.color||'#83c58b')+'"></label><label>Толщина <input id="edgeWidth" type="range" min="1" max="10" step=".5" value="'+(edge.width||2.4)+'"><output id="edgeWidthValue">'+(edge.width||2.4)+' px</output></label><button class="btn" id="deleteEdge">Удалить стрелку</button></section><div class="inspector-muted">Выбрана стрелка. Изменения применяются сразу.</div>';const type=$('edgeType');type.value=edge.style||'square';type.onchange=()=>{edge.style=type.value;render();$('inspector').classList.add('open');scheduleSave()};$('edgeColor').oninput=e=>{edge.color=e.target.value;drawEdges();scheduleSave()};$('edgeWidth').oninput=e=>{edge.width=Number(e.target.value);$('edgeWidthValue').textContent=edge.width+' px';drawEdges();scheduleSave()};$('deleteEdge').onclick=()=>{state.edges.splice(selectedEdge,1);selectedEdge=-1;render();$('inspector').classList.remove('open');scheduleSave()};return}box.innerHTML='<div class="inspector-muted">Выбери надпись или связь.</div>';return}
  box.innerHTML='<section class="style-editor"><strong>НАДПИСЬ</strong><label>Цвет текста <input id="noteColor" type="color" value="'+(n.color||'#edf0e9')+'"></label><label>Размер <input id="noteSize" type="range" min="10" max="64" step="1" value="'+(n.fontSize||16)+'"><output id="noteSizeValue">'+(n.fontSize||16)+' px</output></label></section><div class="inspector-muted">Комментарии к выбранной надписи</div><div id="commentList" class="comment-list"></div><form id="commentForm" class="comment-form"><textarea id="commentInput" placeholder="Добавить комментарий…"></textarea><button class="btn primary" type="submit">Отправить</button></form><div class="panel-actions"><button class="btn" id="deleteNote">Удалить надпись</button><button class="btn" id="closePanel">Скрыть</button></div>';
  const list=$('commentList'),comments=n.comments||[];
  list.innerHTML=comments.length?comments.map(c=>'<div class="comment"><small>'+safe(c.date||'Комментарий')+'</small>'+safe(c.text)+'</div>').join(''):'<div class="inspector-muted">Комментариев пока нет.</div>';
@@ -372,7 +372,7 @@ viewport.addEventListener('pointerdown',e=>{
  if(pinchGesture)return;
  if(editing&&e.target.closest('.note-text'))return;
  const noteEl=e.target.closest('.note');
- const connector=e.target.closest('.note-connect-handle');if(connector&&noteEl){e.preventDefault();e.stopPropagation();connecting={from:noteEl.dataset.id};const from=noteById(connecting.from),p=worldPoint(e.clientX,e.clientY),preview=$('connectionPreview');preview.style.display='block';preview.setAttribute('d','M '+(from.x+Math.max(24,(from.text||'').length*8))+' '+(from.y+14)+' L '+p.x+' '+p.y);try{viewport.setPointerCapture(e.pointerId)}catch(_){}return}
+ const connector=e.target.closest('.note-connect-handle');if(connector&&noteEl){e.preventDefault();e.stopPropagation();const r=noteEl.getBoundingClientRect(),side=connector.dataset.side;const start={x:side==='left'?r.left:side==='right'?r.right:r.left+r.width/2,y:side==='top'?r.top:side==='bottom'?r.bottom:r.top+r.height/2};const p=worldPoint(start.x,start.y);connecting={from:noteEl.dataset.id,side};const preview=$('connectionPreview');preview.style.display='block';preview.setAttribute('d','M '+p.x+' '+p.y+' L '+worldPoint(e.clientX,e.clientY).x+' '+worldPoint(e.clientX,e.clientY).y);try{viewport.setPointerCapture(e.pointerId)}catch(_){}return}
  if(mode==='erase'){e.preventDefault();eraseAt(e.clientX,e.clientY);return}
  if(mode==='text'){e.preventDefault();const p=worldPoint(e.clientX,e.clientY);createNote(p.x,p.y);setMode('select');return}
  if(mode==='draw'){e.preventDefault();startDrawing(e);try{viewport.setPointerCapture(e.pointerId)}catch(_){}return}
@@ -399,7 +399,7 @@ viewport.addEventListener('pointermove',e=>{
   }
   return;
  }
- if(connecting){const from=noteById(connecting.from),p=worldPoint(e.clientX,e.clientY);if(from)$('connectionPreview').setAttribute('d','M '+(from.x+Math.max(24,(from.text||'').length*8))+' '+(from.y+14)+' L '+p.x+' '+p.y);return}
+ if(connecting){const fromEl=notesLayer.querySelector('.note[data-id="'+connecting.from+'"]'),p=worldPoint(e.clientX,e.clientY);if(fromEl){const r=fromEl.getBoundingClientRect(),side=connecting.side;const a=worldPoint(side==='left'?r.left:side==='right'?r.right:r.left+r.width/2,side==='top'?r.top:side==='bottom'?r.bottom:r.top+r.height/2);$('connectionPreview').setAttribute('d','M '+a.x+' '+a.y+' L '+p.x+' '+p.y)}return}
  if(drag){const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;const n=noteById(drag.id);if(n){n.x=drag.x+dx/zoom;n.y=drag.y+dy/zoom;const el=notesLayer.querySelector('.note[data-id="'+n.id+'"]');if(el){el.style.left=n.x+'px';el.style.top=n.y+'px'}drawEdges()}return}
  if(pan){tx=pan.tx+e.clientX-pan.sx;ty=pan.ty+e.clientY-pan.sy;applyTransform();return}
  if(mode==='erase'&&e.buttons){eraseAt(e.clientX,e.clientY);return}
@@ -538,7 +538,7 @@ window.addEventListener('resize',()=>{applyTransform()});
 .style-editor input[type=range]{width:120px;accent-color:var(--accent-strong)}
 .style-editor output{min-width:42px;text-align:right;color:var(--ink)}
 .edge{cursor:pointer;pointer-events:stroke}
-.edge.selected-edge{stroke-width:4;filter:drop-shadow(0 0 4px var(--accent-strong))}.note-connect-handle{position:absolute;right:-8px;top:50%;width:13px;height:13px;transform:translateY(-50%);border:2px solid var(--panel);border-radius:50%;background:var(--accent-strong);opacity:0;cursor:crosshair;z-index:4;box-shadow:0 0 0 1px var(--accent-strong);transition:opacity .12s}.note:hover .note-connect-handle,.note.selected .note-connect-handle{opacity:1}.note-connect-handle:hover{transform:translateY(-50%) scale(1.25)}
+.edge.selected-edge{stroke-width:4;filter:drop-shadow(0 0 4px var(--accent-strong))}.note-connect-handle{position:absolute;width:12px;height:12px;border:2px solid var(--panel);border-radius:50%;background:var(--accent-strong);opacity:0;cursor:crosshair;z-index:5;box-shadow:0 0 0 1px var(--accent-strong);transition:opacity .12s}.note-connect-handle.top{left:50%;top:-7px;transform:translateX(-50%)}.note-connect-handle.right{right:-7px;top:50%;transform:translateY(-50%)}.note-connect-handle.bottom{left:50%;bottom:-7px;transform:translateX(-50%)}.note-connect-handle.left{left:-7px;top:50%;transform:translateY(-50%)}.note:hover .note-connect-handle,.note.selected .note-connect-handle{opacity:1}.note-connect-handle:hover{opacity:1;scale:1.25}
 .edge-style-tools{display:flex;gap:2px;align-items:center;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
 .edge-style-tools .tool{padding:7px 9px}
 .device-desktop .workspace{grid-template-columns:minmax(0,1fr) 310px}
