@@ -182,7 +182,7 @@ body.light .note-text{text-shadow:none}
   
   <button class="tool" data-mode="draw"><span>✎</span>Рисовать</button><button class="tool" data-mode="arrowdraw"><span>➤</span>Стрелка от руки</button><button class="tool" data-mode="erase"><span>⌫</span>Ластик</button>
  </div>
- <div class="edge-style-tools" aria-label="Стиль связи"><button class="tool" id="edgeSquare" title="Прямоугольная связь">┐ Угловая</button><button class="tool active" id="edgeLine" title="Прямая связь">／ Прямая</button><button class="tool" id="edgeWave" title="Волнистая связь">∿ Волна</button></div><div class="toolbar-spacer"></div>
+ <div class="history-tools" aria-label="История изменений"><button class="tool" id="undoBtn" title="Отменить (Ctrl+Z)" aria-label="Отменить" disabled>↶</button><button class="tool" id="redoBtn" title="Повторить (Ctrl+Y)" aria-label="Повторить" disabled>↷</button></div><div class="edge-style-tools" aria-label="Стиль связи"><button class="tool" id="edgeSquare" title="Прямоугольная связь">┐ Угловая</button><button class="tool active" id="edgeLine" title="Прямая связь">／ Прямая</button><button class="tool" id="edgeWave" title="Волнистая связь">∿ Волна</button></div><div class="toolbar-spacer"></div>
  <input id="search" class="search" placeholder="⌕ Поиск по доске">
  <div class="zoom"><button id="zoomOut" aria-label="Уменьшить">−</button><output id="zoomValue">85%</output><button id="zoomIn" aria-label="Увеличить">＋</button><button id="commentsBtn" aria-label="Комментарии" title="Комментарии">▤</button><button id="fitBtn" aria-label="Показать всё">⛶</button></div>
 </div>
@@ -214,7 +214,7 @@ body.light .note-text{text-shadow:none}
   <div id="inspectorBody"><div class="inspector-muted">Выбери надпись, чтобы посмотреть комментарии к ней.</div></div>
  </aside>
 </div>
-<input type="file" id="fileInput" accept=".json,application/json" hidden>
+<input type="file" id="fileInput" accept=".json,application/json" hidden><input type="file" id="workspaceBackupInput" accept=".json,application/json" hidden>
 </div>
 <script>
 (()=>{
@@ -226,6 +226,7 @@ let state={title:'Новая доска',notes:[],edges:[],strokes:[]};
 let theme='dark',mode='select',selected=null,arrowFrom=null,selectedEdge=-1,edgeStyle='line',zoom=.85,tx=0,ty=0;
 let pan=null,drag=null,drawing=null,connecting=null,lastTap=null,lastDouble=0,editing=null,saveTimer=null,graphActive=false;
 let graphCam={scale:1,x:0,y:0},graphBase={w:900,h:600},graphPan=null;
+let historyPast=[],historyFuture=[],historyLast='',historyTimer=null,historyMute=false;
 function uid(){return 'n_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7)}
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function noteById(id){return state.notes.find(n=>n.id===id)}
@@ -233,8 +234,13 @@ function save(){
  try{localStorage.setItem(STORAGE,JSON.stringify(state));const db=JSON.parse(localStorage.getItem('rampage-workspace-v2')||'null'),id=localStorage.getItem('rampage-active-board-v2');const board=db?.boards?.find(b=>b.id===id);if(board){board.data=JSON.parse(JSON.stringify(state));board.title=state.title||$('boardTitle').value;board.updated=Date.now();localStorage.setItem('rampage-workspace-v2',JSON.stringify(db))}$('saveStatus').textContent='Сохранено локально'}catch(e){$('saveStatus').textContent='Не удалось сохранить'}
 }
 function scheduleSave(){
- $('saveStatus').textContent='Сохранение…';clearTimeout(saveTimer);saveTimer=setTimeout(save,180);
+ $('saveStatus').textContent='Сохранение…';clearTimeout(saveTimer);saveTimer=setTimeout(save,180);clearTimeout(historyTimer);historyTimer=setTimeout(captureHistory,320);
 }
+function updateHistoryButtons(){const u=$('undoBtn'),r=$('redoBtn');if(u)u.disabled=!historyPast.length;if(r)r.disabled=!historyFuture.length}
+function captureHistory(){if(historyMute)return;const current=JSON.stringify(state);if(!historyLast){historyLast=current;updateHistoryButtons();return}if(current!==historyLast){historyPast.push(historyLast);if(historyPast.length>80)historyPast.shift();historyLast=current;historyFuture=[]}updateHistoryButtons()}
+function applyHistorySnapshot(snapshot){try{historyMute=true;const next=JSON.parse(snapshot);if(!next||!Array.isArray(next.notes)||!Array.isArray(next.edges))return;state={title:next.title||'Новая доска',notes:next.notes,edges:next.edges,strokes:Array.isArray(next.strokes)?next.strokes:[]};selected=null;selectedEdge=-1;arrowFrom=null;$('boardTitle').value=state.title;historyLast=JSON.stringify(state);save();render();updateHistoryButtons()}catch(e){console.warn('Не удалось восстановить историю',e)}finally{historyMute=false}}
+function undo(){clearTimeout(saveTimer);clearTimeout(historyTimer);save();captureHistory();if(!historyPast.length)return;historyFuture.push(JSON.stringify(state));applyHistorySnapshot(historyPast.pop())}
+function redo(){clearTimeout(saveTimer);clearTimeout(historyTimer);save();if(!historyFuture.length)return;historyPast.push(JSON.stringify(state));applyHistorySnapshot(historyFuture.pop())}
 window.__rampageFlushSave=()=>{clearTimeout(saveTimer);save()};
 function load(){
  try{const raw=localStorage.getItem(STORAGE);if(raw){const parsed=JSON.parse(raw);if(parsed&&Array.isArray(parsed.notes)){state=Object.assign(state,parsed)}}}catch(e){}
@@ -407,6 +413,7 @@ function selectNote(id){
 function createNote(x,y){
  const n={id:uid(),text:'',x,y,comments:[]};state.notes.push(n);selected=n.id;scheduleSave();render();beginEdit(n.id);
 }
+function duplicateSelectedNote(){const n=noteById(selected);if(!n)return;const copy=JSON.parse(JSON.stringify(n));copy.id=uid();copy.x+=30;copy.y+=30;copy.comments=(copy.comments||[]).map(c=>({...c}));state.notes.push(copy);selected=copy.id;selectedEdge=-1;render();scheduleSave();$('inspector').classList.add('open')}
 function beginEdit(id){
  const n=noteById(id),el=notesLayer.querySelector('.note[data-id="'+id+'"]');if(!n||!el)return;
  selected=id;editing=id;el.classList.add('editing');$('inspector').classList.remove('open');
