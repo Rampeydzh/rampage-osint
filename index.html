@@ -267,7 +267,7 @@ function drawEdges(){
   const ea=notesLayer.querySelector('.note[data-id="'+a.id+'"]'),eb=notesLayer.querySelector('.note[data-id="'+b.id+'"]');
   const sa=ea?{w:ea.offsetWidth,h:ea.offsetHeight}:noteSize(a),sb=eb?{w:eb.offsetWidth,h:eb.offsetHeight}:noteSize(b);
   const ax=a.x+sa.w/2,ay=a.y+sa.h/2,bx=b.x+sb.w/2,by=b.y+sb.h/2,dx=bx-ax,dy=by-ay;
-  let x1,y1,x2,y2,d;
+  let x1,y1,x2,y2;
   if(Math.abs(dx)>=Math.abs(dy)){const f=dx>=0;x1=f?a.x+sa.w:a.x;x2=f?b.x:b.x+sb.w;y1=ay;y2=by}
   else{const f=dy>=0;y1=f?a.y+sa.h:a.y;y2=f?b.y:b.y+sb.h;x1=ax;x2=bx}
   const style=e.style||'square';
