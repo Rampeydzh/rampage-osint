@@ -177,7 +177,7 @@ body.light .note-text{text-shadow:none}
  <div class="toolset">
   <button class="tool active" data-mode="select"><span>↖</span>Выбор</button>
   <button class="tool" data-mode="text"><span>Ｔ</span>Текст</button>
-  <button class="tool" data-mode="arrow"><span>↗</span>Связь</button>
+  
   <button class="tool" data-mode="draw"><span>✎</span>Рисовать</button><button class="tool" data-mode="erase"><span>⌫</span>Ластик</button>
  </div>
  <div class="edge-style-tools" aria-label="Стиль связи"><button class="tool active" id="edgeSquare" title="Прямоугольная связь">┐ Угловая</button><button class="tool" id="edgeLine" title="Прямая связь">／ Линия</button></div><div class="toolbar-spacer"></div>
@@ -193,7 +193,7 @@ body.light .note-text{text-shadow:none}
 </section><div class="workspace">
  <main id="viewport" class="viewport" aria-label="Бесконечная доска">
   <div id="world" class="world">
-   <svg id="vectors" viewBox="0 0 5200 4200" aria-hidden="true"><defs><marker id="arrowhead" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L0 6 L9 3 z" fill="#83c58b"/></marker></defs><g id="edgeLayer"></g><g id="strokeLayer"></g></svg>
+   <svg id="vectors" viewBox="0 0 5200 4200" aria-hidden="true"><defs><marker id="arrowhead" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L0 6 L9 3 z" fill="#83c58b"/></marker></defs><g id="edgeLayer"></g><g id="strokeLayer"></g><path id="connectionPreview" class="edge" d="" marker-end="url(#arrowhead)" style="display:none;stroke-dasharray:6 5;opacity:.7"/></svg>
    <div id="notes"></div>
   </div>
   <div id="emptyHint" class="empty-hint"><strong>Пустое полотно</strong>Дважды нажми на доску, чтобы создать надпись.<br>Перетаскивай свободное место, чтобы двигать поле.</div>
@@ -214,12 +214,12 @@ const viewport=$('viewport'),world=$('world'),notesLayer=$('notes'),edgeLayer=$(
 const STORAGE='rampage-independent-board-v1';
 let state={title:'Новая доска',notes:[],edges:[],strokes:[]};
 let theme='dark',mode='select',selected=null,arrowFrom=null,selectedEdge=-1,edgeStyle='square',zoom=.85,tx=0,ty=0;
-let pan=null,drag=null,drawing=null,lastTap=null,lastDouble=0,editing=null,saveTimer=null;
+let pan=null,drag=null,drawing=null,connecting=null,lastTap=null,lastDouble=0,editing=null,saveTimer=null;
 function uid(){return 'n_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7)}
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function noteById(id){return state.notes.find(n=>n.id===id)}
 function save(){
- try{localStorage.setItem(STORAGE,JSON.stringify(state));$('saveStatus').textContent='Сохранено локально'}catch(e){$('saveStatus').textContent='Не удалось сохранить'}
+ try{localStorage.setItem(STORAGE,JSON.stringify(state));const db=JSON.parse(localStorage.getItem('rampage-workspace-v2')||'null'),id=localStorage.getItem('rampage-active-board-v2');const board=db?.boards?.find(b=>b.id===id);if(board){board.data=JSON.parse(JSON.stringify(state));board.title=state.title||$('boardTitle').value;board.updated=Date.now();localStorage.setItem('rampage-workspace-v2',JSON.stringify(db))}$('saveStatus').textContent='Сохранено локально'}catch(e){$('saveStatus').textContent='Не удалось сохранить'}
 }
 function scheduleSave(){
  $('saveStatus').textContent='Сохранение…';clearTimeout(saveTimer);saveTimer=setTimeout(save,180);
@@ -280,7 +280,7 @@ function render(){
   el.style.left=n.x+'px';el.style.top=n.y+'px';
   if(n.color)el.style.color=n.color;
   const text=document.createElement('div');text.className='note-text';text.textContent=n.text||'';if(n.fontSize)text.style.fontSize=n.fontSize+'px';
-  el.appendChild(text);notesLayer.appendChild(el);
+  el.appendChild(text);const handle=document.createElement('span');handle.className='note-connect-handle';handle.title='Потяни к другой надписи, чтобы создать связь';handle.setAttribute('aria-label','Создать связь перетаскиванием');el.appendChild(handle);notesLayer.appendChild(el);
  });
  drawEdges();
  strokeLayer.innerHTML=state.strokes.map((st,i)=>'<path class="stroke" data-stroke-index="'+i+'" d="'+st.d+'" stroke="'+(st.color||'#83c58b')+'" stroke-width="'+(st.width||3)+'"/>').join('');
@@ -330,7 +330,7 @@ function setMode(next){
  mode=next;arrowFrom=null;
  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
  $('modeLabel').textContent=({select:'ВЫБОР',text:'ТЕКСТ',arrow:'СВЯЗЬ',draw:'РИСОВАНИЕ',erase:'ЛАСТИК'})[mode];
- viewport.style.cursor=(mode==='draw'||mode==='erase'||mode==='arrow')?'crosshair':'grab';
+ viewport.style.cursor=(mode==='draw'||mode==='erase')?'crosshair':'grab';
 }
 function connect(id){
  if(!arrowFrom){arrowFrom=id;selectNote(id);$('modeLabel').textContent='ВЫБЕРИ ВТОРУЮ НАДПИСЬ';return}
@@ -372,7 +372,7 @@ viewport.addEventListener('pointerdown',e=>{
  if(pinchGesture)return;
  if(editing&&e.target.closest('.note-text'))return;
  const noteEl=e.target.closest('.note');
- if(mode==='arrow'&&noteEl){e.preventDefault();e.stopPropagation();connect(noteEl.dataset.id);return}
+ const connector=e.target.closest('.note-connect-handle');if(connector&&noteEl){e.preventDefault();e.stopPropagation();connecting={from:noteEl.dataset.id};const from=noteById(connecting.from),p=worldPoint(e.clientX,e.clientY),preview=$('connectionPreview');preview.style.display='block';preview.setAttribute('d','M '+(from.x+Math.max(24,(from.text||'').length*8))+' '+(from.y+14)+' L '+p.x+' '+p.y);try{viewport.setPointerCapture(e.pointerId)}catch(_){}return}
  if(mode==='erase'){e.preventDefault();eraseAt(e.clientX,e.clientY);return}
  if(mode==='text'){e.preventDefault();const p=worldPoint(e.clientX,e.clientY);createNote(p.x,p.y);setMode('select');return}
  if(mode==='draw'){e.preventDefault();startDrawing(e);try{viewport.setPointerCapture(e.pointerId)}catch(_){}return}
@@ -399,6 +399,7 @@ viewport.addEventListener('pointermove',e=>{
   }
   return;
  }
+ if(connecting){const from=noteById(connecting.from),p=worldPoint(e.clientX,e.clientY);if(from)$('connectionPreview').setAttribute('d','M '+(from.x+Math.max(24,(from.text||'').length*8))+' '+(from.y+14)+' L '+p.x+' '+p.y);return}
  if(drag){const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;const n=noteById(drag.id);if(n){n.x=drag.x+dx/zoom;n.y=drag.y+dy/zoom;const el=notesLayer.querySelector('.note[data-id="'+n.id+'"]');if(el){el.style.left=n.x+'px';el.style.top=n.y+'px'}drawEdges()}return}
  if(pan){tx=pan.tx+e.clientX-pan.sx;ty=pan.ty+e.clientY-pan.sy;applyTransform();return}
  if(mode==='erase'&&e.buttons){eraseAt(e.clientX,e.clientY);return}
@@ -413,6 +414,7 @@ function finishPointer(e){
    return;
   }
  }
+ if(connecting){const target=e.target.closest?.('.note'),from=connecting.from;connecting=null;$('connectionPreview').style.display='none';if(target&&target.dataset.id!==from&&!state.edges.some(x=>(x.from===from&&x.to===target.dataset.id)||(x.to===from&&x.from===target.dataset.id))){state.edges.push({from,to:target.dataset.id,style:edgeStyle});selectedEdge=state.edges.length-1;selected=null;render();scheduleSave()}return}
  if(drag){const moved=drag.moved;drag=null;if(moved)scheduleSave()}
  if(pan){pan=null;viewport.classList.remove('panning')}
  if(drawing){if(drawing.points.length>1){const d=drawing.points.map((q,i)=>(i?'L ':'M ')+q.x+' '+q.y).join(' ');state.strokes.push({d,points:drawing.points.slice(),color:theme==='light'?'#357d48':'#83c58b',width:3});scheduleSave()}drawing=null;render()}
@@ -424,7 +426,7 @@ function finishPointer(e){
 viewport.addEventListener('pointerup',finishPointer);
 viewport.addEventListener('pointercancel',e=>{
  if(e.pointerType==='touch'){activePointers.delete(e.pointerId);if(activePointers.size===0){pinchGesture=false;pinch=null}}
- drag=null;pan=null;drawing=null;viewport.classList.remove('panning');
+ drag=null;pan=null;drawing=null;connecting=null;$('connectionPreview').style.display='none';viewport.classList.remove('panning');
 });
 viewport.addEventListener('dblclick',e=>{e.preventDefault();finishDoubleTap(e.clientX,e.clientY,e.target)});
 viewport.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,e.deltaY<0?1.12:.89)},{passive:false});
@@ -536,7 +538,7 @@ window.addEventListener('resize',()=>{applyTransform()});
 .style-editor input[type=range]{width:120px;accent-color:var(--accent-strong)}
 .style-editor output{min-width:42px;text-align:right;color:var(--ink)}
 .edge{cursor:pointer;pointer-events:stroke}
-.edge.selected-edge{stroke-width:4;filter:drop-shadow(0 0 4px var(--accent-strong))}
+.edge.selected-edge{stroke-width:4;filter:drop-shadow(0 0 4px var(--accent-strong))}.note-connect-handle{position:absolute;right:-8px;top:50%;width:13px;height:13px;transform:translateY(-50%);border:2px solid var(--panel);border-radius:50%;background:var(--accent-strong);opacity:0;cursor:crosshair;z-index:4;box-shadow:0 0 0 1px var(--accent-strong);transition:opacity .12s}.note:hover .note-connect-handle,.note.selected .note-connect-handle{opacity:1}.note-connect-handle:hover{transform:translateY(-50%) scale(1.25)}
 .edge-style-tools{display:flex;gap:2px;align-items:center;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
 .edge-style-tools .tool{padding:7px 9px}
 .device-desktop .workspace{grid-template-columns:minmax(0,1fr) 310px}
