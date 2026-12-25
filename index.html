@@ -235,6 +235,7 @@ function save(){
 function scheduleSave(){
  $('saveStatus').textContent='Сохранение…';clearTimeout(saveTimer);saveTimer=setTimeout(save,180);
 }
+window.__rampageFlushSave=()=>{clearTimeout(saveTimer);save()};
 function load(){
  try{const raw=localStorage.getItem(STORAGE);if(raw){const parsed=JSON.parse(raw);if(parsed&&Array.isArray(parsed.notes)){state=Object.assign(state,parsed)}}}catch(e){}
  $('boardTitle').value=state.title||'Новая доска';
@@ -253,10 +254,11 @@ function applyTransform(){
  $('zoomValue').textContent=Math.round(zoom*100)+'%';
 }
 function fitBoard(){
- if(!state.notes.length&&!state.strokes.length){zoom=.85;tx=viewport.clientWidth/2-2600*zoom;ty=viewport.clientHeight/2-2100*zoom;applyTransform();return}
+ if(!state.notes.length&&!state.strokes.length&&!state.edges.some(e=>Array.isArray(e.points)&&e.points.length>1)){zoom=.85;tx=viewport.clientWidth/2-2600*zoom;ty=viewport.clientHeight/2-2100*zoom;applyTransform();return}
  let xs=[],ys=[];
  state.notes.forEach(n=>{xs.push(n.x,n.x+Math.min(340,Math.max(24,(n.text||'').length*8)));ys.push(n.y,n.y+40)});
  state.strokes.forEach(s=>s.points.forEach(p=>{xs.push(p.x);ys.push(p.y)}));
+ state.edges.forEach(e=>(e.points||[]).forEach(p=>{xs.push(p.x);ys.push(p.y)}));
  const minX=Math.min(...xs)-120,maxX=Math.max(...xs)+120,minY=Math.min(...ys)-120,maxY=Math.max(...ys)+120;
  zoom=Math.max(.2,Math.min(1.2,Math.min((viewport.clientWidth-60)/(maxX-minX),(viewport.clientHeight-60)/(maxY-minY))));
  tx=(viewport.clientWidth-(maxX-minX)*zoom)/2-minX*zoom;
@@ -377,7 +379,7 @@ function render(){
  });
  drawEdges();
  strokeLayer.innerHTML=state.strokes.map((st,i)=>'<path class="stroke" data-stroke-index="'+i+'" d="'+st.d+'" stroke="'+(st.color||'#83c58b')+'" stroke-width="'+(st.width||3)+'"/>').join('');
- $('emptyHint').style.display=state.notes.length||state.strokes.length?'none':'block';
+ $('emptyHint').style.display=state.notes.length||state.strokes.length||state.edges.some(e=>Array.isArray(e.points)&&e.points.length>1)?'none':'block';
  $('stats').textContent=state.notes.length+' надписей · '+state.edges.length+' связей';
  updateInspector();
 }
@@ -557,15 +559,44 @@ $('fileInput').onchange=e=>{
  reader.onload=()=>{try{const data=JSON.parse(reader.result);if(!data||!Array.isArray(data.notes)||!Array.isArray(data.edges))throw new Error('bad');state={title:data.title||'Импортированная доска',notes:data.notes,edges:data.edges,strokes:Array.isArray(data.strokes)?data.strokes:[]};$('boardTitle').value=state.title;selected=null;scheduleSave();render();fitBoard()}catch(err){alert('Файл доски не распознан.')}};reader.readAsText(f);e.target.value='';
 };
 function cameraExport(){
- const ns=state.notes;if(!ns.length&&!state.strokes.length){alert('Добавь надписи или рисунки на доску.');return}
- const xs=[],ys=[];ns.forEach(n=>{const size=noteSize(n);xs.push(n.x,n.x+size.w);ys.push(n.y,n.y+size.h)});state.strokes.forEach(s=>s.points&&s.points.forEach(p=>{xs.push(p.x);ys.push(p.y)}));
- const pad=90,minX=Math.min(...xs)-pad,minY=Math.min(...ys)-pad,maxX=Math.max(...xs)+pad,maxY=Math.max(...ys)+pad,scale=Math.min(1.6,Math.max(.55,1500/Math.max(maxX-minX,maxY-minY))),w=Math.ceil((maxX-minX)*scale),h=Math.ceil((maxY-minY)*scale);
+ const ns=state.notes;
+ if(!ns.length&&!state.strokes.length&&!state.edges.length){alert('Добавь надписи, связи или рисунки на доску.');return}
+ const xs=[],ys=[];
+ ns.forEach(n=>{const size=noteSize(n);xs.push(n.x,n.x+size.w);ys.push(n.y,n.y+size.h)});
+ state.strokes.forEach(s=>(s.points||[]).forEach(p=>{xs.push(p.x);ys.push(p.y)}));
+ state.edges.forEach(e=>(e.points||[]).forEach(p=>{xs.push(p.x);ys.push(p.y)}));
+ if(!xs.length||!ys.length){alert('На доске пока нет элементов для снимка.');return}
+ const pad=90,minX=Math.min(...xs)-pad,minY=Math.min(...ys)-pad,maxX=Math.max(...xs)+pad,maxY=Math.max(...ys)+pad;
+ const scale=Math.min(1.6,Math.max(.55,1500/Math.max(maxX-minX,maxY-minY))),w=Math.ceil((maxX-minX)*scale),h=Math.ceil((maxY-minY)*scale);
  const bg=theme==='light'?'#f2f4ef':'#101310',fg=theme==='light'?'#202820':'#e9eee9',grid=theme==='light'?'#dce3d9':'#303a31';
  const conv=(x,y)=>({x:(x-minX)*scale,y:(y-minY)*scale});
- const edgeSvg=state.edges.map(e=>{const a=noteById(e.from),b=noteById(e.to);if(!a||!b)return '';const aa=noteSize(a),bb=noteSize(b),p=conv(a.x+aa.w/2,a.y+aa.h/2),q=conv(b.x+bb.w/2,b.y+bb.h/2),m=(p.x+q.x)/2,d=Math.abs(q.x-p.x)>Math.abs(q.y-p.y)?'M '+p.x+' '+p.y+' H '+m+' V '+q.y+' H '+q.x:'M '+p.x+' '+p.y+' V '+((p.y+q.y)/2)+' H '+q.x+' V '+q.y;return '<path d="'+d+'" fill="none" stroke="#72bb7a" stroke-width="2.5" marker-end="url(#a)"/>'}).join('');
- const textSvg=ns.map(n=>{const p=conv(n.x,n.y),lines=(n.text||'').split('\n');return '<text x="'+p.x+'" y="'+(p.y+18*scale)+'" fill="'+(n.color||fg)+'" font-family="Arial,sans-serif" font-size="'+(16*scale)+'">'+lines.map((line,i)=>'<tspan x="'+p.x+'" dy="'+(i?23*scale:0)+'">'+safe(line)+'</tspan>').join('')+'</text>'}).join('');
- const drawSvg=state.strokes.map(s=>{const pts=s.points||[];if(pts.length<2)return '';const d=pts.map((p,i)=>{const q=conv(p.x,p.y);return (i?'L ':'M ')+q.x+' '+q.y}).join(' ');return '<path d="'+d+'" fill="none" stroke="#72bb7a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'}).join('');
- const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><defs><pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="'+grid+'"/></pattern><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0 0 L0 6 L9 3z" fill="#72bb7a"/></marker></defs><rect width="100%" height="100%" fill="'+bg+'"/><rect width="100%" height="100%" fill="url(#g)"/>'+edgeSvg+drawSvg+textSvg+'</svg>';
+ const edgeSvg=state.edges.map(e=>{
+  let pts=[];
+  if(Array.isArray(e.points)&&e.points.length>1)pts=e.points;
+  else{
+   const a=noteById(e.from),b=noteById(e.to);if(!a||!b)return '';
+   const aa=noteSize(a),bb=noteSize(b),ax=a.x+aa.w/2,ay=a.y+aa.h/2,bx=b.x+bb.w/2,by=b.y+bb.h/2,dx=bx-ax,dy=by-ay;
+   let x1,y1,x2,y2;
+   if(Math.abs(dx)>=Math.abs(dy)){const forward=dx>=0;x1=forward?a.x+aa.w:a.x;x2=forward?b.x:b.x+bb.w;y1=ay;y2=by}
+   else{const forward=dy>=0;y1=forward?a.y+aa.h:a.y;y2=forward?b.y:b.y+bb.h;x1=ax;x2=bx}
+   const start={x:x1,y:y1},end={x:x2,y:y2};
+   if(e.style==='wave')pts=wavePoints(start,end);
+   else if(e.style==='square'){
+    if(Math.abs(dx)>=Math.abs(dy)){const mid=x1+(x2-x1)/2;pts=[start,{x:mid,y:y1},{x:mid,y:y2},end]}
+    else{const mid=y1+(y2-y1)/2;pts=[start,{x:x1,y:mid},{x:x2,y:mid},end]}
+   }else pts=[start,end];
+  }
+  if(pts.length<2)return '';
+  const mapped=pts.map(p=>conv(p.x,p.y)),d=mapped.map((p,i)=>(i?'L ':'M ')+p.x+' '+p.y).join(' ');
+  const last=mapped[mapped.length-1],prev=mapped[mapped.length-2],angle=Math.atan2(last.y-prev.y,last.x-prev.x);
+  const head=Math.max(5,(Number(e.headSize)||12)*scale),baseX=last.x-head*Math.cos(angle),baseY=last.y-head*Math.sin(angle),wing=head*.58,px=wing*Math.sin(angle),py=wing*Math.cos(angle);
+  const headD='M '+last.x+' '+last.y+' L '+(baseX+px)+' '+(baseY-py)+' L '+(baseX-px)+' '+(baseY+py)+' Z';
+  const color=safe(e.color||'#83c58b'),width=(Number(e.width)||2.4)*scale;
+  return '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/><path d="'+headD+'" fill="'+color+'"/>';
+ }).join('');
+ const textSvg=ns.map(n=>{const p=conv(n.x,n.y),lines=(n.text||'').split('\n');return '<text x="'+p.x+'" y="'+(p.y+18*scale)+'" fill="'+safe(n.color||fg)+'" font-family="Arial,sans-serif" font-size="'+((Number(n.fontSize)||16)*scale)+'">'+lines.map((line,i)=>'<tspan x="'+p.x+'" dy="'+(i?23*scale:0)+'">'+safe(line)+'</tspan>').join('')+'</text>'}).join('');
+ const drawSvg=state.strokes.map(st=>{const pts=st.points||[];if(pts.length<2)return '';const d=pts.map((p,i)=>{const q=conv(p.x,p.y);return (i?'L ':'M ')+q.x+' '+q.y}).join(' ');return '<path d="'+d+'" fill="none" stroke="'+safe(st.color||'#83c58b')+'" stroke-width="'+((Number(st.width)||3)*scale)+'" stroke-linecap="round" stroke-linejoin="round"/>'}).join('');
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><defs><pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="'+grid+'"/></pattern></defs><rect width="100%" height="100%" fill="'+bg+'"/><rect width="100%" height="100%" fill="url(#g)"/>'+edgeSvg+drawSvg+textSvg+'</svg>';
  const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'}),url=URL.createObjectURL(blob),img=new Image();
  img.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);URL.revokeObjectURL(url);c.toBlob(file=>{if(!file)return;const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download='rampage-board.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)},'image/png')};
  img.onerror=()=>{URL.revokeObjectURL(url);alert('Не удалось подготовить снимок.')};img.src=url;
@@ -746,7 +777,7 @@ let initial=read(STORAGE,{title:'Новая доска',notes:[],edges:[],stroke
 if(!db.boards.length){const b={id:'board_'+Date.now(),title:initial.title||'Новая доска',data:initial,updated:Date.now(),favorite:false};db.boards.push(b);activeId=b.id;write(DB,db);localStorage.setItem('rampage-active-board-v2',activeId)}
 if(!db.boards.some(b=>b.id===activeId)){activeId=db.boards[0].id;localStorage.setItem('rampage-active-board-v2',activeId)}
 const active=()=>db.boards.find(b=>b.id===activeId)||db.boards[0];
-function capture(){const data=read(STORAGE,null);if(data&&Array.isArray(data.notes)){const b=active();b.data=data;b.title=$('boardTitle')?.value||data.title||b.title;b.updated=Date.now();write(DB,db)}}
+function capture(){window.__rampageFlushSave?.();const data=read(STORAGE,null);if(data&&Array.isArray(data.notes)){const b=active();b.data=data;b.title=$('boardTitle')?.value||data.title||b.title;b.updated=Date.now();write(DB,db)}}
 function saveDB(){write(DB,db)}
 function switchBoard(id){capture();const b=db.boards.find(x=>x.id===id);if(!b)return;activeId=id;localStorage.setItem('rampage-active-board-v2',id);localStorage.setItem('rampage-open-board-v2','1');write(STORAGE,b.data||{title:b.title,notes:[],edges:[],strokes:[]});location.reload()}
 function openBoard(){capture();localStorage.setItem('rampage-open-board-v2','1');HOME.classList.remove('visible');document.body.classList.remove('coop-menu-open');setNav('boards')}
@@ -757,7 +788,7 @@ function boardCard(b){const n=b.data?.notes?.length||0,e=b.data?.edges?.length||
 function renderBoards(){capture();const cards=db.boards.map(boardCard).join('');shell('Мои доски','Все рабочие пространства и расследования.','<button class="coop-action" id="goHome">Главная</button><button class="coop-action primary" id="newBoard">＋ Создать доску</button>','<div class="coop-board-grid">'+(cards||'<div class="coop-empty-state">Досок пока нет.</div>')+'</div>');}
 function renderHome(){capture();localStorage.setItem('rampage-open-board-v2','0');HOME.innerHTML='<div class="coop-home-head"><div><div class="coop-eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</div><h1>Готов копать?</h1><p>Собирай данные, связывай факты и создавай визуальные расследования.</p></div><button class="coop-create" id="newBoard">＋ Создать доску</button></div><div class="coop-widgets"><article class="coop-widget"><div class="coop-widget-title">Активность по кейсам</div><div class="coop-empty">Твоё рабочее пространство<br><small>Все данные сохраняются в этом браузере.</small></div></article><article class="coop-widget coop-counter"><div class="coop-widget-title">Твой счётчик</div><strong>'+db.boards.length+'</strong><small>рабочих досок</small><div class="coop-mini-tabs">'+db.contacts.length+' контактов　'+db.events.length+' событий</div></article></div><div class="coop-section-head"><h2>Недавние доски</h2><button id="allBoards">Все доски →</button></div><div class="coop-board-grid">'+db.boards.slice().sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,4).map(boardCard).join('')+'</div><div class="coop-home-foot">RAMPAGE // локальное рабочее пространство</div>';HOME.classList.add('visible');setNav('home');}
 function renderCRM(){const rows=db.contacts.map((c,i)=>'<tr><td>'+esc(c.name)+'</td><td>'+esc(c.handle||'—')+'</td><td>'+esc(c.tag||'—')+'</td><td><button class="coop-action" data-contact-delete="'+i+'">Удалить</button></td></tr>').join('');shell('CRM','Локальная база контактов и заметок по объектам.','<button class="coop-action" id="goHome">Главная</button>','<form class="coop-form" id="contactForm"><input name="name" placeholder="Имя / объект" required><input name="handle" placeholder="@ник или ссылка"><input name="tag" placeholder="Метка / роль"><button class="coop-action primary">＋ Добавить</button></form>'+(rows?'<table class="coop-data-table"><thead><tr><th>Имя</th><th>Идентификатор</th><th>Метка</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="coop-empty-state">Контактов пока нет. Добавь первый объект в форму выше.</div>'))}
-function renderCalendar(){const rows=db.events.slice().sort((a,b)=>a.date.localeCompare(b.date)).map((e,i)=>'<tr><td>'+esc(e.date)+'</td><td>'+esc(e.title)+'</td><td>'+esc(e.note||'—')+'</td><td><button class="coop-action" data-event-delete="'+i+'">Удалить</button></td></tr>').join('');shell('Календарь','Планируй даты, задачи и контрольные точки расследований.','<button class="coop-action" id="goHome">Главная</button>','<form class="coop-form" id="eventForm"><input name="title" placeholder="Событие" required><input name="date" type="date" required><input name="note" placeholder="Описание"><button class="coop-action primary">＋ Добавить</button></form>'+(rows?'<table class="coop-data-table"><thead><tr><th>Дата</th><th>Событие</th><th>Описание</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="coop-empty-state">Событий пока нет. Создай первую запись.</div>'))}
+function renderCalendar(){const rows=db.events.map((event,index)=>({event,index})).sort((a,b)=>a.event.date.localeCompare(b.event.date)).map(({event,index})=>'<tr><td>'+esc(event.date)+'</td><td>'+esc(event.title)+'</td><td>'+esc(event.note||'—')+'</td><td><button class="coop-action" data-event-delete="'+index+'">Удалить</button></td></tr>').join('');shell('Календарь','Планируй даты, задачи и контрольные точки расследований.','<button class="coop-action" id="goHome">Главная</button>','<form class="coop-form" id="eventForm"><input name="title" placeholder="Событие" required><input name="date" type="date" required><input name="note" placeholder="Описание"><button class="coop-action primary">＋ Добавить</button></form>'+(rows?'<table class="coop-data-table"><thead><tr><th>Дата</th><th>Событие</th><th>Описание</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="coop-empty-state">Событий пока нет. Создай первую запись.</div>'))}
 function renderLearn(){shell('Обучение','Короткий старт по работе с визуальной доской.','<button class="coop-action" id="goHome">Главная</button>','<div class="coop-board-grid"><article class="coop-widget"><b>01 · Карточки</b><p class="inspector-muted">Выбери инструмент «Текст» и нажми на полотно. Дважды нажми на пустое место, чтобы быстро создать заметку.</p></article><article class="coop-widget"><b>02 · Связи</b><p class="inspector-muted">Выбери «Связь», затем нажми на две карточки. Стиль связи можно переключать между угловым и прямым.</p></article><article class="coop-widget"><b>03 · Рисование</b><p class="inspector-muted">Используй «Рисовать» для пометок от руки, а «Ластик» — для удаления элементов.</p></article><article class="coop-widget"><b>04 · Сохранение</b><p class="inspector-muted">Доски, контакты и календарь сохраняются локально в браузере. Экспортируй JSON как резервную копию.</p></article></div>')}
 function newBoard(){capture();const b={id:'board_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),title:'Новая доска',data:{title:'Новая доска',notes:[],edges:[],strokes:[]},updated:Date.now(),favorite:false};db.boards.unshift(b);saveDB();switchBoard(b.id)}
 function handleClick(e){
