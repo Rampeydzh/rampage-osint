@@ -172,6 +172,16 @@ function noteSize(n){
  const lines=(n.text||'').split('\n'),longest=Math.max(1,...lines.map(x=>x.length));
  return {w:Math.min(330,Math.max(18,longest*8.5)),h:Math.max(26,lines.length*24)};
 }
+function drawEdges(){
+ const parts=[];
+ state.edges.forEach(e=>{
+  const a=noteById(e.from),b=noteById(e.to);if(!a||!b)return;
+  const sa=noteSize(a),sb=noteSize(b),x1=a.x+sa.w/2,y1=a.y+sa.h/2,x2=b.x+sb.w/2,y2=b.y+sb.h/2,mid=(x1+x2)/2;
+  const d=Math.abs(x2-x1)>Math.abs(y2-y1)?'M '+x1+' '+y1+' H '+mid+' V '+y2+' H '+x2:'M '+x1+' '+y1+' V '+((y1+y2)/2)+' H '+x2+' V '+y2;
+  parts.push('<path class="edge" d="'+d+'" marker-end="url(#arrowhead)"/>');
+ });
+ edgeLayer.innerHTML=parts.join('');
+}
 function render(){
  notesLayer.innerHTML='';
  state.notes.forEach(n=>{
@@ -181,14 +191,7 @@ function render(){
   const text=document.createElement('div');text.className='note-text';text.textContent=n.text||'';
   el.appendChild(text);notesLayer.appendChild(el);
  });
- const edgeParts=[];
- state.edges.forEach(e=>{
-  const a=noteById(e.from),b=noteById(e.to);if(!a||!b)return;
-  const sa=noteSize(a),sb=noteSize(b),x1=a.x+sa.w/2,y1=a.y+sa.h/2,x2=b.x+sb.w/2,y2=b.y+sb.h/2,mid=(x1+x2)/2;
-  const d=Math.abs(x2-x1)>Math.abs(y2-y1)?'M '+x1+' '+y1+' H '+mid+' V '+y2+' H '+x2:'M '+x1+' '+y1+' V '+((y1+y2)/2)+' H '+x2+' V '+y2;
-  edgeParts.push('<path class="edge" d="'+d+'" marker-end="url(#arrowhead)"/>');
- });
- edgeLayer.innerHTML=edgeParts.join('');
+ drawEdges();
  strokeLayer.innerHTML=state.strokes.map(s=>'<path class="stroke" d="'+s.d+'" stroke="'+(s.color||'#83c58b')+'" stroke-width="'+(s.width||3)+'"/>').join('');
  $('emptyHint').style.display=state.notes.length||state.strokes.length?'none':'block';
  $('stats').textContent=state.notes.length+' надписей · '+state.edges.length+' связей';
@@ -260,14 +263,14 @@ viewport.addEventListener('pointerdown',e=>{
  if(mode==='select'){pan={sx:e.clientX,sy:e.clientY,tx,ty};viewport.classList.add('panning');viewport.setPointerCapture(e.pointerId)}
 });
 viewport.addEventListener('pointermove',e=>{
- if(drag){const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;const n=noteById(drag.id);if(n){n.x=drag.x+dx/zoom;n.y=drag.y+dy/zoom;const el=notesLayer.querySelector('.note[data-id="'+n.id+'"]');if(el){el.style.left=n.x+'px';el.style.top=n.y+'px'}}return}
+ if(drag){const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;const n=noteById(drag.id);if(n){n.x=drag.x+dx/zoom;n.y=drag.y+dy/zoom;const el=notesLayer.querySelector('.note[data-id="'+n.id+'"]');if(el){el.style.left=n.x+'px';el.style.top=n.y+'px'}drawEdges()}return}
  if(pan){tx=pan.tx+e.clientX-pan.sx;ty=pan.ty+e.clientY-pan.sy;applyTransform();return}
  if(drawing){const p=worldPoint(e.clientX,e.clientY),last=drawing.points[drawing.points.length-1];if(Math.hypot(p.x-last.x,p.y-last.y)>2)drawing.points.push(p);const d=drawing.points.map((q,i)=>(i?'L ':'M ')+q.x+' '+q.y).join(' ');strokeLayer.innerHTML='<path class="stroke" d="'+d+'"/>';return}
 });
 viewport.addEventListener('pointerup',e=>{
  if(drag){const moved=drag.moved;drag=null;if(moved)scheduleSave()}
  if(pan){pan=null;viewport.classList.remove('panning')}
- if(drawing){if(drawing.points.length>1){const d=drawing.points.map((q,i)=>(i?'L ':'M ')+q.x+' '+q.y).join(' ');state.strokes.push({d,color:theme==='light'?'#357d48':'#83c58b',width:3});scheduleSave()}drawing=null;render()}
+ if(drawing){if(drawing.points.length>1){const d=drawing.points.map((q,i)=>(i?'L ':'M ')+q.x+' '+q.y).join(' ');state.strokes.push({d,points:drawing.points.slice(),color:theme==='light'?'#357d48':'#83c58b',width:3});scheduleSave()}drawing=null;render()}
  if(e.pointerType==='touch'){const now=Date.now(),point={x:e.clientX,y:e.clientY,target:document.elementFromPoint(e.clientX,e.clientY)};
   if(lastTap&&now-lastTap.time<370&&Math.hypot(point.x-lastTap.x,point.y-lastTap.y)<28){lastTap=null;finishDoubleTap(point.x,point.y,point.target)}
   else lastTap={time:now,x:point.x,y:point.y};
