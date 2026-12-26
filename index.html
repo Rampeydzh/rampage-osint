@@ -374,22 +374,28 @@ function collabApplyRemoteState(){
  };
  collabRemoteApplying=true;
  try{
+  const activeEditingNote=editing?noteById(editing):null;
   const editEl=editing?notesLayer.querySelector('.note[data-id="'+editing+'"] .note-text'):null;
   const editText=editEl?editEl.innerText:null;
   state=snapshot;
-  if(editing&&editText!==null){
-   const edited=noteById(editing);
-   if(edited)edited.text=editText;
-   else editing=null;
+  if(editing&&editText!==null&&activeEditingNote){
+   const editIndex=state.notes.findIndex(n=>n.id===editing);
+   if(editIndex>=0){
+    Object.assign(activeEditingNote,state.notes[editIndex]);
+    activeEditingNote.text=editText;
+    state.notes[editIndex]=activeEditingNote;
+   }else editing=null;
   }
   if(selected&&!noteById(selected))selected=null;
   selectedEdge=selectedEdgeId?state.edges.findIndex(e=>e.id===selectedEdgeId):-1;
   $('boardTitle').value=state.title;
-  localStorage.setItem(STORAGE,JSON.stringify(state));
-  const db=JSON.parse(localStorage.getItem('rampage-workspace-v2')||'null');
-  const activeId=localStorage.getItem('rampage-active-board-v2');
-  const board=db?.boards?.find(b=>b.id===activeId);
-  if(board){board.data=JSON.parse(JSON.stringify(state));board.title=state.title;board.updated=Date.now();localStorage.setItem('rampage-workspace-v2',JSON.stringify(db))}
+  try{
+   localStorage.setItem(STORAGE,JSON.stringify(state));
+   const db=JSON.parse(localStorage.getItem('rampage-workspace-v2')||'null');
+   const activeId=localStorage.getItem('rampage-active-board-v2');
+   const board=db?.boards?.find(b=>b.id===activeId);
+   if(board){board.data=JSON.parse(JSON.stringify(state));board.title=state.title;board.updated=Date.now();localStorage.setItem('rampage-workspace-v2',JSON.stringify(db))}
+  }catch(storageError){console.warn('Не удалось сохранить локальную копию общей доски',storageError)}
   historyLast=JSON.stringify(state);historyPast=[];historyFuture=[];updateHistoryButtons();
   if(!editing){
    render();
@@ -530,12 +536,12 @@ async function collabCreateRoom(){
   history.replaceState(null,'',link);
   $('collabInviteLink').value=link;
   collabSetStatus('Комната создана. Скопируй приглашение и отправь его второму участнику.');
- }catch(e){collabSetStatus('Не удалось создать комнату: '+(e.message||'ошибка загрузки'));console.error(e)}
+ }catch(e){collabLeave(false);collabSetStatus('Не удалось создать комнату: '+(e.message||'ошибка загрузки'));console.error(e)}
 }
 async function collabJoinRoom(){
  if(!collabInviteData)return;
  try{await collabStart(collabInviteData.room,collabInviteData.key,'guest')}
- catch(e){collabToggleWaiting(false);collabSetStatus('Не удалось подключиться: '+(e.message||'ошибка загрузки'));console.error(e)}
+ catch(e){collabLeave(false);collabToggleWaiting(false);collabSetStatus('Не удалось подключиться: '+(e.message||'ошибка загрузки'));console.error(e)}
 }
 function collabLeave(clearLink=true){
  if(collabReady&&!collabRemoteApplying){try{save()}catch(e){}}
