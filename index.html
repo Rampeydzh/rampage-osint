@@ -464,6 +464,7 @@ function collabShowLanding(isInvite){
  $('collabLanding').hidden=false;$('collabRoomPanel').hidden=true;
  $('collabCreate').hidden=!!isInvite;$('collabJoin').hidden=!isInvite;
  $('collabLeave').hidden=true;
+ $('collabLandingText').textContent=isInvite?'Эта ссылка приглашает тебя в общую доску. Введи имя и подключись к участнику, который открыл комнату.':'Создай защищённую комнату и отправь ссылку второму участнику.';
  if(isInvite)collabSetStatus('Получено приглашение. Введи имя и подключись к общей доске.');
  else collabSetStatus('Создай защищённую комнату и отправь ссылку второму участнику.');
 }
@@ -527,6 +528,7 @@ async function collabStart(room,key,role){
   collabReady=true;collabToggleWaiting(false);collabApplyRemoteState();
  }
  collabShowRoomPanel(collabInviteUrl(room,key));
+ updateHistoryButtons();
  collabRenderPresence();
  if(role==='host')collabSetStatus('Комната открыта · отправь ссылку второму участнику');
  else if(!collabReady)collabSetStatus('Ожидаем владельца комнаты. Не закрывай эту вкладку.');
