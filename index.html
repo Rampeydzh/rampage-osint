@@ -263,7 +263,7 @@ body.light .note-text{text-shadow:none}
    <label class="collab-field">Приглашение для второго участника<input id="collabInviteLink" readonly></label>
    <button class="btn primary collab-main-action" id="collabCopy" type="button">▣ Скопировать приглашение</button>
    <div class="collab-people-wrap"><b>УЧАСТНИКИ</b><div id="collabPeople" class="collab-people"></div></div>
-   <p class="collab-footnote">Изменения передаются между устройствами напрямую. У каждого участника сохраняется локальная копия; постоянного облачного архива у этой комнаты пока нет.</p>
+   <p class="collab-footnote">Изменения передаются между устройствами напрямую. У каждого участника сохраняется локальная копия; постоянного облачного архива у этой комнаты пока нет. Чтобы позднее открыть эту же комнату, нужен хотя бы один онлайн-участник с сохранённой копией.</p>
    <button class="btn collab-leave" id="collabLeave" type="button">Завершить совместную работу на этом устройстве</button>
   </div>
  </section>
@@ -304,6 +304,8 @@ function collabSetStatus(text){
 function collabNameValue(){
  const value=String($('collabName')?.value||localStorage.getItem('rampage-collab-name-v1')||'Оператор').trim().slice(0,24)||'Оператор';
  try{localStorage.setItem('rampage-collab-name-v1',value)}catch(e){}
+ const palette=['#68d99c','#82aaff','#e7b56d','#c28bfa','#ff8f9b','#65c8dc'];
+ try{let saved=localStorage.getItem('rampage-collab-color-v1');if(!saved){saved=palette[Math.floor(Math.random()*palette.length)];localStorage.setItem('rampage-collab-color-v1',saved)}collabColor=saved}catch(e){}
  collabName=value;return value;
 }
 function collabToggleWaiting(waiting){
@@ -536,12 +538,12 @@ async function collabCreateRoom(){
   history.replaceState(null,'',link);
   $('collabInviteLink').value=link;
   collabSetStatus('Комната создана. Скопируй приглашение и отправь его второму участнику.');
- }catch(e){collabLeave(false);collabSetStatus('Не удалось создать комнату: '+(e.message||'ошибка загрузки'));console.error(e)}
+ }catch(e){collabLeave(false);collabShowLanding(false);collabSetStatus('Не удалось создать комнату: '+(e.message||'ошибка загрузки'));console.error(e)}
 }
 async function collabJoinRoom(){
  if(!collabInviteData)return;
  try{await collabStart(collabInviteData.room,collabInviteData.key,'guest')}
- catch(e){collabLeave(false);collabToggleWaiting(false);collabSetStatus('Не удалось подключиться: '+(e.message||'ошибка загрузки'));console.error(e)}
+ catch(e){collabLeave(false);collabToggleWaiting(false);collabShowLanding(true);collabSetStatus('Не удалось подключиться: '+(e.message||'ошибка загрузки'));console.error(e)}
 }
 function collabLeave(clearLink=true){
  if(collabReady&&!collabRemoteApplying){try{save()}catch(e){}}
@@ -554,7 +556,7 @@ function collabLeave(clearLink=true){
  if($('collabOpen'))$('collabOpen').title='Совместная работа';
  collabShowLanding(false);collabSetStatus('Совместная работа выключена · доска сохранена локально');
  historyPast=[];historyFuture=[];historyLast=JSON.stringify(state);updateHistoryButtons();
- if(clearLink&&location.hash.includes('rp-room='))history.replaceState(null,'',location.pathname+location.search);
+ if(clearLink){collabInviteData=null;if(location.hash.includes('rp-room='))history.replaceState(null,'',location.pathname+location.search);}
 }
 function collabOpenModal(){
  $('collabModal').hidden=false;
