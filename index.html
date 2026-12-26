@@ -82,6 +82,37 @@ body.light .note-text{text-shadow:none}
  .viewport{touch-action:none}.note{max-width:80vw;padding:3px 4px}.note-text{max-width:78vw;font-size:15px}
  .hud{left:7px;bottom:7px;padding:6px 8px;font-size:9px}.empty-hint{font-size:11px}
 }
+
+/* RAMPAGE live collaboration */
+.collab-trigger{display:inline-flex;align-items:center;gap:7px}
+.collab-trigger b{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:20px;background:color-mix(in srgb,var(--accent) 22%,var(--panel2));color:var(--accent-strong);font-size:10px}
+.collab-modal[hidden],.collab-room-panel[hidden],.collab-landing[hidden]{display:none!important}
+.collab-modal{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:rgba(3,8,7,.76);backdrop-filter:blur(10px)}
+.collab-dialog{width:min(520px,100%);max-height:min(88vh,720px);overflow:auto;padding:22px;border:1px solid var(--line);border-radius:18px;background:var(--panel);box-shadow:0 28px 90px #0009;color:var(--ink)}
+.collab-dialog-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:16px}
+.collab-kicker{font-size:9px;letter-spacing:2px;color:var(--accent-strong);font-weight:800}
+.collab-dialog h2{margin:6px 0 0;font-size:22px}
+.collab-close{width:34px;height:34px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--ink);font-size:22px}
+.collab-landing>p,.collab-footnote{font-size:12px;line-height:1.55;color:var(--muted)}
+.collab-field{display:grid;gap:7px;margin:16px 0 12px;font-size:11px;font-weight:750;color:var(--muted)}
+.collab-field input{width:100%;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--ink);padding:9px 11px;font-size:12px;outline:none}
+.collab-field input:focus{border-color:var(--accent-strong)}
+.collab-main-action{width:100%;min-height:42px;justify-content:center}
+.collab-live-state{display:flex;align-items:center;gap:9px;min-height:38px;font-size:12px;color:var(--ink)}
+.collab-live-state i{width:8px;height:8px;flex:none;border-radius:50%;background:#d5a65c;box-shadow:0 0 0 4px #d5a65c22}
+.collab-people-wrap{margin:18px 0 8px;padding:13px;border:1px solid var(--line);border-radius:11px;background:var(--panel2)}
+.collab-people-wrap>b{font-size:9px;letter-spacing:1.2px;color:var(--muted)}
+.collab-people{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.collab-person{display:inline-flex;align-items:center;gap:7px;padding:6px 9px;border:1px solid var(--line);border-radius:20px;font-size:11px}
+.collab-person i{width:8px;height:8px;border-radius:50%}
+.collab-leave{margin-top:12px;width:100%;color:#e6a3a3}
+#collabCursors{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:10000}
+.collab-cursor{position:absolute;display:flex;align-items:flex-start;gap:4px;transform:translate(-2px,-3px);pointer-events:none;white-space:nowrap;color:var(--cursor-color);filter:drop-shadow(0 1px 2px #000b)}
+.collab-cursor-arrow{font-size:22px;line-height:1;font-weight:900}
+.collab-cursor-label{margin-top:16px;padding:3px 7px;border-radius:6px;background:var(--cursor-color);color:#07110d;font-size:10px;font-weight:850;box-shadow:0 3px 12px #0005}
+.collab-waiting #viewport:after{content:"ПОДКЛЮЧЕНИЕ К ОБЩЕЙ ДОСКЕ\AЖдём владельца комнаты и загружаем её данные…";white-space:pre;position:absolute;inset:0;z-index:90;display:grid;place-content:center;text-align:center;line-height:1.9;font-size:12px;font-weight:800;letter-spacing:1px;color:var(--accent-strong);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(4px);cursor:wait}
+@media(max-width:760px){.collab-trigger em{display:none}.collab-trigger{padding:7px 9px}.collab-dialog{padding:18px}.collab-dialog h2{font-size:19px}}
+
 </style>
 
 <style id="rampage-workspace-v2">
@@ -173,7 +204,7 @@ body.light .note-text{text-shadow:none}
  <div class="actions">
   <button class="btn hide-mobile" id="importBtn" title="Открыть доску">Открыть</button>
   <button class="btn hide-mobile" id="jsonBtn" title="Экспорт проекта">Экспорт</button>
-  <button class="btn primary" id="cameraBtn" title="Снимок всей доски">▣ Кадр</button>
+  <button class="btn collab-trigger" id="collabOpen" type="button" title="Совместная работа"><span>⇄</span><em>Команда</em><b id="collabCount">1</b></button><button class="btn primary" id="cameraBtn" title="Снимок всей доски">▣ Кадр</button>
  </div>
 </header>
 <div class="toolbar">
@@ -197,7 +228,7 @@ body.light .note-text{text-shadow:none}
  <main id="viewport" class="viewport" aria-label="Бесконечная доска">
   <div id="world" class="world">
    <svg id="vectors" viewBox="0 0 5200 4200" aria-hidden="true"><defs><marker id="arrowhead" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L0 6 L9 3 z" fill="#83c58b"/></marker></defs><g id="edgeLayer"></g><g id="strokeLayer"></g><path id="connectionPreview" class="edge" d="" marker-end="url(#arrowhead)" style="display:none;stroke-dasharray:6 5;opacity:.7"/></svg>
-   <div id="notes"></div>
+   <div id="notes"></div><div id="collabCursors" aria-hidden="true"></div>
   </div>
   <div id="emptyHint" class="empty-hint"><strong>Пустое полотно</strong>Дважды нажми на доску, чтобы создать надпись.<br>Перетаскивай свободное место, чтобы двигать поле.</div>
   <div class="hud"><b id="modeLabel">ВЫБОР</b><span id="stats">0 надписей · 0 связей</span></div>
@@ -216,6 +247,28 @@ body.light .note-text{text-shadow:none}
   <div id="inspectorBody"><div class="inspector-muted">Выбери надпись, чтобы посмотреть комментарии к ней.</div></div>
  </aside>
 </div>
+
+<div class="collab-modal" id="collabModal" hidden>
+ <section class="collab-dialog" role="dialog" aria-modal="true" aria-labelledby="collabTitle">
+  <div class="collab-dialog-head"><div><span class="collab-kicker">RAMPAGE / LIVE SESSION</span><h2 id="collabTitle">Совместная работа</h2></div><button class="collab-close" id="collabClose" type="button" aria-label="Закрыть">×</button></div>
+  <div class="collab-landing" id="collabLanding">
+   <p id="collabLandingText">Создай защищённую комнату и отправь ссылку второму участнику.</p>
+   <label class="collab-field">Как тебя называть<input id="collabName" maxlength="24" autocomplete="nickname" value="Оператор"></label>
+   <button class="btn primary collab-main-action" id="collabCreate" type="button">＋ Создать общую комнату</button>
+   <button class="btn primary collab-main-action" id="collabJoin" type="button" hidden>Подключиться к комнате</button>
+   <p class="collab-footnote">В комнате могут работать все, у кого есть ссылка. Передавай её только тому, кому доверяешь.</p>
+  </div>
+  <div class="collab-room-panel" id="collabRoomPanel" hidden>
+   <div class="collab-live-state"><i></i><span id="collabState">Комната запускается…</span></div>
+   <label class="collab-field">Приглашение для второго участника<input id="collabInviteLink" readonly></label>
+   <button class="btn primary collab-main-action" id="collabCopy" type="button">▣ Скопировать приглашение</button>
+   <div class="collab-people-wrap"><b>УЧАСТНИКИ</b><div id="collabPeople" class="collab-people"></div></div>
+   <p class="collab-footnote">Изменения передаются между устройствами напрямую. У каждого участника сохраняется локальная копия; постоянного облачного архива у этой комнаты пока нет.</p>
+   <button class="btn collab-leave" id="collabLeave" type="button">Завершить совместную работу на этом устройстве</button>
+  </div>
+ </section>
+</div>
+
 <input type="file" id="fileInput" accept=".json,application/json" hidden><input type="file" id="workspaceBackupInput" accept=".json,application/json" hidden>
 </div>
 <script>
@@ -229,20 +282,314 @@ let theme='dark',mode='select',selected=null,arrowFrom=null,selectedEdge=-1,edge
 let pan=null,drag=null,drawing=null,connecting=null,lastTap=null,lastDouble=0,editing=null,saveTimer=null,graphActive=false;
 let graphCam={scale:1,x:0,y:0},graphBase={w:900,h:600},graphPan=null,graphMode='network';
 let historyPast=[],historyFuture=[],historyLast='',historyTimer=null,historyMute=false,boardSchemaMode=false;
+
+let collabY=null,collabProvider=null,collabDoc=null,collabRoot=null,collabRoom='',collabSecret='',collabRole='',collabReady=false,collabRemoteApplying=false,collabInviteData=null,collabCursorLast=0,collabCursorNodes=new Map();
+const COLLAB_LOCAL_ORIGIN={rampage:'local-edit'};
+let collabName='Оператор',collabColor='#68d99c';
+function collabRandomHex(bytes){
+ const a=new Uint8Array(bytes);
+ if(!window.crypto||!window.crypto.getRandomValues)throw new Error('Браузер не поддерживает безопасную генерацию ключей');
+ window.crypto.getRandomValues(a);
+ return Array.from(a,v=>v.toString(16).padStart(2,'0')).join('');
+}
+function collabReadInvite(){
+ try{const p=new URLSearchParams(location.hash.replace(/^#/,''));const room=p.get('rp-room'),key=p.get('rp-key');return room&&key&&/^[a-f0-9]{24,64}$/i.test(room)&&/^[a-f0-9]{32,128}$/i.test(key)?{room,key}:null}catch(e){return null}
+}
+function collabInviteUrl(room,key){
+ const u=new URL(location.href);u.hash='rp-room='+encodeURIComponent(room)+'&rp-key='+encodeURIComponent(key);return u.href;
+}
+function collabSetStatus(text){
+ const el=$('collabState');if(el)el.textContent=text;
+}
+function collabNameValue(){
+ const value=String($('collabName')?.value||localStorage.getItem('rampage-collab-name-v1')||'Оператор').trim().slice(0,24)||'Оператор';
+ try{localStorage.setItem('rampage-collab-name-v1',value)}catch(e){}
+ collabName=value;return value;
+}
+function collabToggleWaiting(waiting){
+ document.body.classList.toggle('collab-waiting',!!waiting);
+}
+function collabValueEqual(a,b){
+ try{return JSON.stringify(a)===JSON.stringify(b)}catch(e){return a===b}
+}
+function collabEnsureRecordIds(){
+ state.edges.forEach(e=>{if(!e.id)e.id=uid()});
+ state.strokes.forEach(st=>{if(!st.id)st.id=uid()});
+}
+function collabEnsureMap(parent,key){
+ let map=parent.get(key);
+ if(!(map instanceof collabY.Map)){map=new collabY.Map();parent.set(key,map)}
+ return map;
+}
+function collabWriteCollection(map,items){
+ const keep=new Set();
+ items.forEach(item=>{
+  if(!item.id)item.id=uid();
+  const id=String(item.id);keep.add(id);
+  let record=map.get(id);
+  if(!(record instanceof collabY.Map)){record=new collabY.Map();map.set(id,record)}
+  const fields=new Set(Object.keys(item));
+  fields.add('id');
+  for(const key of Array.from(record.keys()))if(!fields.has(key))record.delete(key);
+  Object.entries(item).forEach(([key,value])=>{
+   if(value===undefined)return;
+   if(!collabValueEqual(record.get(key),value))record.set(key,value);
+  });
+  if(record.get('id')!==id)record.set('id',id);
+ });
+ for(const key of Array.from(map.keys()))if(!keep.has(String(key)))map.delete(key);
+}
+function collabSyncLocalState(){
+ if(!collabDoc||!collabRoot||!collabReady||collabRemoteApplying||collabRole!=='host'&&collabRole!=='guest')return;
+ try{
+  collabEnsureRecordIds();
+  collabDoc.transact(()=>{
+   collabRoot.set('title',String(state.title||'Новая доска'));
+   collabWriteCollection(collabEnsureMap(collabRoot,'notes'),state.notes);
+   collabWriteCollection(collabEnsureMap(collabRoot,'edges'),state.edges);
+   collabWriteCollection(collabEnsureMap(collabRoot,'strokes'),state.strokes);
+   collabRoot.set('initialized',true);
+  },COLLAB_LOCAL_ORIGIN);
+ }catch(e){console.warn('RAMPAGE collaboration sync failed',e);collabSetStatus('Ошибка синхронизации: '+(e.message||'неизвестная ошибка'))}
+}
+function collabReadCollection(map){
+ const result=[];
+ if(!map||typeof map.forEach!=='function')return result;
+ map.forEach((value,id)=>{
+  let record={};
+  if(value&&typeof value.toJSON==='function')record=value.toJSON();
+  else if(value&&typeof value==='object')record=value;
+  result.push(Object.assign({},record,{id:String(record.id||id)}));
+ });
+ return result;
+}
+function collabApplyRemoteState(){
+ if(!collabRoot||!collabRoot.get('initialized'))return false;
+ const selectedEdgeId=selectedEdge>=0&&state.edges[selectedEdge]?state.edges[selectedEdge].id:null;
+ const snapshot={
+  title:String(collabRoot.get('title')||'Новая доска'),
+  notes:collabReadCollection(collabRoot.get('notes')),
+  edges:collabReadCollection(collabRoot.get('edges')),
+  strokes:collabReadCollection(collabRoot.get('strokes'))
+ };
+ collabRemoteApplying=true;
+ try{
+  const editEl=editing?notesLayer.querySelector('.note[data-id="'+editing+'"] .note-text'):null;
+  const editText=editEl?editEl.innerText:null;
+  state=snapshot;
+  if(editing&&editText!==null){
+   const edited=noteById(editing);
+   if(edited)edited.text=editText;
+   else editing=null;
+  }
+  if(selected&&!noteById(selected))selected=null;
+  selectedEdge=selectedEdgeId?state.edges.findIndex(e=>e.id===selectedEdgeId):-1;
+  $('boardTitle').value=state.title;
+  localStorage.setItem(STORAGE,JSON.stringify(state));
+  const db=JSON.parse(localStorage.getItem('rampage-workspace-v2')||'null');
+  const activeId=localStorage.getItem('rampage-active-board-v2');
+  const board=db?.boards?.find(b=>b.id===activeId);
+  if(board){board.data=JSON.parse(JSON.stringify(state));board.title=state.title;board.updated=Date.now();localStorage.setItem('rampage-workspace-v2',JSON.stringify(db))}
+  historyLast=JSON.stringify(state);historyPast=[];historyFuture=[];updateHistoryButtons();
+  if(!editing){
+   render();
+   if(graphActive){renderGraph();renderBoardAnalysis()}
+  }
+ }catch(e){console.warn('RAMPAGE remote state apply failed',e);collabSetStatus('Не удалось применить изменения участника')}
+ finally{collabRemoteApplying=false}
+ return true;
+}
+function collabRenderCursors(){
+ const layer=$('collabCursors');if(!layer||!collabProvider||!collabDoc)return;
+ const active=new Set(),states=collabProvider.awareness.getStates();
+ states.forEach((entry,id)=>{
+  if(id===collabDoc.clientID||!entry||!entry.cursor||!Number.isFinite(entry.cursor.x)||!Number.isFinite(entry.cursor.y))return;
+  active.add(id);
+  let node=collabCursorNodes.get(id);
+  if(!node){
+   node=document.createElement('div');node.className='collab-cursor';
+   const arrow=document.createElement('span');arrow.className='collab-cursor-arrow';arrow.textContent='↖';
+   const label=document.createElement('span');label.className='collab-cursor-label';
+   node.append(arrow,label);layer.appendChild(node);collabCursorNodes.set(id,node);
+  }
+  const user=entry.user||{};
+  node.style.left=entry.cursor.x+'px';node.style.top=entry.cursor.y+'px';
+  node.style.setProperty('--cursor-color',user.color||'#8ab8ff');
+  node.lastElementChild.textContent=String(user.name||'Участник').slice(0,24);
+ });
+ for(const [id,node] of Array.from(collabCursorNodes.entries()))if(!active.has(id)){node.remove();collabCursorNodes.delete(id)}
+}
+function collabRenderPresence(){
+ if(!collabProvider||!collabDoc)return;
+ const states=collabProvider.awareness.getStates(),people=[];
+ states.forEach((entry,id)=>{if(entry&&entry.user)people.push({id,name:entry.user.name||'Участник',color:entry.user.color||'#8ab8ff',self:id===collabDoc.clientID})});
+ const count=Math.max(1,people.length),button=$('collabOpen'),counter=$('collabCount');
+ if(button)button.title=count+' участник(а) в комнате';
+ if(counter)counter.textContent=String(count);
+ const list=$('collabPeople');
+ if(list){
+  list.innerHTML='';
+  people.forEach(person=>{
+   const item=document.createElement('span');item.className='collab-person';
+   const dot=document.createElement('i');dot.style.background=person.color;
+   const name=document.createElement('b');name.textContent=person.name+(person.self?' · вы':'');
+   item.append(dot,name);list.appendChild(item);
+  });
+ }
+ collabRenderCursors();
+ if(collabRole==='host'||collabReady){
+  const remote=people.filter(p=>!p.self).length;
+  collabSetStatus(remote?('В сети: '+(remote+1)+' участника · изменения передаются напрямую'):'Комната открыта · ожидаем второго участника');
+ }
+}
+async function collabCopyInvite(){
+ const input=$('collabInviteLink');if(!input||!input.value)return;
+ try{await navigator.clipboard.writeText(input.value);collabSetStatus('Приглашение скопировано — отправь ссылку участнику')}
+ catch(e){input.focus();input.select();collabSetStatus('Ссылка выделена — скопируй её вручную')}
+}
+function collabShowRoomPanel(link){
+ $('collabLanding').hidden=true;$('collabRoomPanel').hidden=false;
+ $('collabInviteLink').value=link||collabInviteUrl(collabRoom,collabSecret);
+ $('collabLeave').hidden=false;
+}
+function collabShowLanding(isInvite){
+ $('collabLanding').hidden=false;$('collabRoomPanel').hidden=true;
+ $('collabCreate').hidden=!!isInvite;$('collabJoin').hidden=!isInvite;
+ $('collabLeave').hidden=true;
+ if(isInvite)collabSetStatus('Получено приглашение. Введи имя и подключись к общей доске.');
+ else collabSetStatus('Создай защищённую комнату и отправь ссылку второму участнику.');
+}
+async function collabStart(room,key,role){
+ if(collabProvider)collabLeave(false);
+ collabSetStatus('Загружаем модуль совместной работы…');
+ collabNameValue();
+ const imports=await Promise.all([
+  import('https://esm.sh/yjs@13.6.33'),
+  import('https://esm.sh/y-webrtc@10.3.0?deps=yjs@13.6.33')
+ ]);
+ collabY=imports[0];
+ const WebrtcProvider=imports[1].WebrtcProvider;
+ if(!collabY||!WebrtcProvider)throw new Error('Не удалось загрузить модуль WebRTC');
+ collabRoom=room;collabSecret=key;collabRole=role;
+ collabDoc=new collabY.Doc();collabRoot=collabDoc.getMap('rampage-shared-board');
+ historyPast=[];historyFuture=[];historyLast=JSON.stringify(state);updateHistoryButtons();
+ if(role==='host'){
+  collabReady=true;collabEnsureRecordIds();
+  collabDoc.transact(()=>{
+   collabRoot.set('title',String(state.title||'Новая доска'));
+   collabWriteCollection(collabEnsureMap(collabRoot,'notes'),state.notes);
+   collabWriteCollection(collabEnsureMap(collabRoot,'edges'),state.edges);
+   collabWriteCollection(collabEnsureMap(collabRoot,'strokes'),state.strokes);
+   collabRoot.set('initialized',true);
+  },COLLAB_LOCAL_ORIGIN);
+ }else{
+  collabReady=false;collabToggleWaiting(true);
+ }
+ collabDoc.on('update',(update,origin)=>{
+  if(origin===COLLAB_LOCAL_ORIGIN)return;
+  if(collabRoot&&collabRoot.get('initialized')){
+   if(!collabReady){collabReady=true;collabToggleWaiting(false);collabSetStatus('Доска загружена. Синхронизация включена.')}
+   collabApplyRemoteState();
+  }
+ });
+ collabProvider=new WebrtcProvider('rampage-'+room,collabDoc,{
+  password:key,
+  signaling:['wss://y-webrtc-eu.fly.dev','wss://signaling.yjs.dev'],
+  maxConns:8
+ });
+ collabProvider.awareness.setLocalStateField('user',{name:collabName,color:collabColor});
+ collabProvider.awareness.setLocalStateField('cursor',null);
+ collabProvider.awareness.on('change',collabRenderPresence);
+ collabProvider.on('status',event=>{
+  if(event&&event.connected)collabSetStatus('Поиск участников комнаты…');
+  else collabSetStatus('Переподключение к сигнальным узлам…');
+ });
+ collabProvider.on('peers',event=>{
+  const total=(event.webrtcPeers||[]).length+(event.bcPeers||[]).length;
+  if(total)collabSetStatus('Найден участник · синхронизируем доску…');
+  collabRenderPresence();
+ });
+ collabProvider.on('synced',event=>{
+  if(event&&event.synced&&collabRoot.get('initialized')){
+   if(!collabReady){collabReady=true;collabToggleWaiting(false)}
+   collabApplyRemoteState();collabSetStatus('Синхронизация завершена');
+  }
+ });
+ if(role==='guest'&&collabRoot.get('initialized')){
+  collabReady=true;collabToggleWaiting(false);collabApplyRemoteState();
+ }
+ collabShowRoomPanel(collabInviteUrl(room,key));
+ collabRenderPresence();
+ if(role==='host')collabSetStatus('Комната открыта · отправь ссылку второму участнику');
+ else if(!collabReady)collabSetStatus('Ожидаем владельца комнаты. Не закрывай эту вкладку.');
+}
+async function collabCreateRoom(){
+ try{
+  const room=collabRandomHex(16),key=collabRandomHex(32),link=collabInviteUrl(room,key);
+  await collabStart(room,key,'host');
+  history.replaceState(null,'',link);
+  $('collabInviteLink').value=link;
+  collabSetStatus('Комната создана. Скопируй приглашение и отправь его второму участнику.');
+ }catch(e){collabSetStatus('Не удалось создать комнату: '+(e.message||'ошибка загрузки'));console.error(e)}
+}
+async function collabJoinRoom(){
+ if(!collabInviteData)return;
+ try{await collabStart(collabInviteData.room,collabInviteData.key,'guest')}
+ catch(e){collabToggleWaiting(false);collabSetStatus('Не удалось подключиться: '+(e.message||'ошибка загрузки'));console.error(e)}
+}
+function collabLeave(clearLink=true){
+ if(collabReady&&!collabRemoteApplying){try{save()}catch(e){}}
+ if(collabProvider){try{collabProvider.destroy()}catch(e){}}
+ if(collabDoc){try{collabDoc.destroy()}catch(e){}}
+ collabProvider=null;collabDoc=null;collabRoot=null;collabY=null;collabReady=false;collabRole='';collabRoom='';collabSecret='';
+ collabToggleWaiting(false);collabCursorNodes.forEach(node=>node.remove());collabCursorNodes.clear();
+ if($('collabCursors'))$('collabCursors').innerHTML='';
+ if($('collabCount'))$('collabCount').textContent='1';
+ if($('collabOpen'))$('collabOpen').title='Совместная работа';
+ collabShowLanding(false);collabSetStatus('Совместная работа выключена · доска сохранена локально');
+ historyPast=[];historyFuture=[];historyLast=JSON.stringify(state);updateHistoryButtons();
+ if(clearLink&&location.hash.includes('rp-room='))history.replaceState(null,'',location.pathname+location.search);
+}
+function collabOpenModal(){
+ $('collabModal').hidden=false;
+ if(collabProvider)collabShowRoomPanel(collabInviteUrl(collabRoom,collabSecret));
+ else collabShowLanding(!!collabInviteData);
+}
+function collabCloseModal(){$('collabModal').hidden=true}
+function collabInitUi(){
+ const name=$('collabName');if(name)name.value=localStorage.getItem('rampage-collab-name-v1')||'Оператор';
+ $('collabOpen').addEventListener('click',collabOpenModal);
+ $('collabClose').addEventListener('click',collabCloseModal);
+ $('collabCreate').addEventListener('click',collabCreateRoom);
+ $('collabJoin').addEventListener('click',collabJoinRoom);
+ $('collabCopy').addEventListener('click',collabCopyInvite);
+ $('collabLeave').addEventListener('click',()=>{collabLeave(true);collabCloseModal()});
+ $('collabName').addEventListener('change',()=>{
+  collabNameValue();
+  if(collabProvider)collabProvider.awareness.setLocalStateField('user',{name:collabName,color:collabColor});
+ });
+ $('collabModal').addEventListener('click',event=>{if(event.target===$('collabModal'))collabCloseModal()});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('collabModal').hidden)collabCloseModal()});
+ const invite=collabReadInvite();
+ if(invite){collabInviteData=invite;collabOpenModal()}
+}
+
 function uid(){return 'n_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7)}
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function noteById(id){return state.notes.find(n=>n.id===id)}
 function save(){
+ if(!collabRemoteApplying)collabSyncLocalState();
  try{localStorage.setItem(STORAGE,JSON.stringify(state));const db=JSON.parse(localStorage.getItem('rampage-workspace-v2')||'null'),id=localStorage.getItem('rampage-active-board-v2');const board=db?.boards?.find(b=>b.id===id);if(board){board.data=JSON.parse(JSON.stringify(state));board.title=state.title||$('boardTitle').value;board.updated=Date.now();localStorage.setItem('rampage-workspace-v2',JSON.stringify(db))}$('saveStatus').textContent='Сохранено локально'}catch(e){$('saveStatus').textContent='Не удалось сохранить'}
 }
 function scheduleSave(){
+ if(!collabRemoteApplying)collabSyncLocalState();
  $('saveStatus').textContent='Сохранение…';clearTimeout(saveTimer);saveTimer=setTimeout(save,180);clearTimeout(historyTimer);historyTimer=setTimeout(captureHistory,320);
 }
-function updateHistoryButtons(){const u=$('undoBtn'),r=$('redoBtn');if(u)u.disabled=!historyPast.length;if(r)r.disabled=!historyFuture.length}
-function captureHistory(){if(historyMute)return;const current=JSON.stringify(state);if(!historyLast){historyLast=current;updateHistoryButtons();return}if(current!==historyLast){historyPast.push(historyLast);if(historyPast.length>80)historyPast.shift();historyLast=current;historyFuture=[]}updateHistoryButtons()}
+function updateHistoryButtons(){const locked=!!collabReady,u=$('undoBtn'),r=$('redoBtn');if(u){u.disabled=locked||!historyPast.length;u.title=locked?'История снимков отключена в совместной комнате':'Отменить (Ctrl+Z)'}if(r){r.disabled=locked||!historyFuture.length;r.title=locked?'История снимков отключена в совместной комнате':'Повторить (Ctrl+Y)'}}
+function captureHistory(){if(historyMute)return;const current=JSON.stringify(state);if(collabReady){historyLast=current;updateHistoryButtons();return;}if(!historyLast){historyLast=current;updateHistoryButtons();return}if(current!==historyLast){historyPast.push(historyLast);if(historyPast.length>80)historyPast.shift();historyLast=current;historyFuture=[]}updateHistoryButtons()}
 function applyHistorySnapshot(snapshot){try{historyMute=true;const next=JSON.parse(snapshot);if(!next||!Array.isArray(next.notes)||!Array.isArray(next.edges))return;state={title:next.title||'Новая доска',notes:next.notes,edges:next.edges,strokes:Array.isArray(next.strokes)?next.strokes:[]};selected=null;selectedEdge=-1;arrowFrom=null;$('boardTitle').value=state.title;historyLast=JSON.stringify(state);save();render();updateHistoryButtons()}catch(e){console.warn('Не удалось восстановить историю',e)}finally{historyMute=false}}
-function undo(){clearTimeout(saveTimer);clearTimeout(historyTimer);save();captureHistory();if(!historyPast.length)return;historyFuture.push(JSON.stringify(state));applyHistorySnapshot(historyPast.pop())}
-function redo(){clearTimeout(saveTimer);clearTimeout(historyTimer);save();if(!historyFuture.length)return;historyPast.push(JSON.stringify(state));applyHistorySnapshot(historyFuture.pop())}
+function undo(){if(collabReady)return;clearTimeout(saveTimer);clearTimeout(historyTimer);save();captureHistory();if(!historyPast.length)return;historyFuture.push(JSON.stringify(state));applyHistorySnapshot(historyPast.pop())}
+function redo(){if(collabReady)return;clearTimeout(saveTimer);clearTimeout(historyTimer);save();if(!historyFuture.length)return;historyPast.push(JSON.stringify(state));applyHistorySnapshot(historyFuture.pop())}
 window.__rampageFlushSave=()=>{clearTimeout(saveTimer);save()};
 function load(){
  try{const raw=localStorage.getItem(STORAGE);if(raw){const parsed=JSON.parse(raw);if(parsed&&Array.isArray(parsed.notes)){state=Object.assign(state,parsed)}}}catch(e){}
@@ -608,6 +955,8 @@ viewport.addEventListener('pointercancel',e=>{
 });
 viewport.addEventListener('dblclick',e=>{e.preventDefault();finishDoubleTap(e.clientX,e.clientY,e.target)});
 viewport.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,e.deltaY<0?1.12:.89)},{passive:false});
+collabInitUi();
+$('collabLandingText').textContent='Создай защищённую комнату и отправь ссылку второму участнику.';
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 document.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>applyTheme(b.dataset.theme));
 $('boardTitle').oninput=()=>{state.title=$('boardTitle').value;scheduleSave()};
@@ -703,6 +1052,8 @@ document.addEventListener('keydown',e=>{
 });
 load();try{boardSchemaMode=localStorage.getItem('rampage-board-schema-mode-v1')==='1'}catch(e){}workspace.classList.toggle('schema-mode',boardSchemaMode);$('schemaModeToggle').classList.toggle('active',boardSchemaMode);$('schemaModeToggle').setAttribute('aria-pressed',String(boardSchemaMode));historyLast=JSON.stringify(state);updateHistoryButtons();let stored='dark';try{stored=localStorage.getItem('rampage-board-theme-v2')||'dark'}catch(e){}applyTheme(stored);render();
 requestAnimationFrame(()=>{fitBoard();applyTransform()});
+viewport.addEventListener('pointermove',event=>{if(!collabProvider||!collabReady||!collabProvider.awareness)return;const now=Date.now();if(now-collabCursorLast<75)return;collabCursorLast=now;const p=worldPoint(event.clientX,event.clientY);collabProvider.awareness.setLocalStateField('cursor',{x:p.x,y:p.y})});
+viewport.addEventListener('pointerleave',()=>{if(collabProvider&&collabProvider.awareness)collabProvider.awareness.setLocalStateField('cursor',null)});
 window.addEventListener('resize',()=>{applyTransform();if(graphActive)renderGraph()});
 })();
 </script>
